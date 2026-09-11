@@ -22,7 +22,7 @@ const categoryLabels = {
     skills: "Competências",
 } as const;
 
-export function JobAnalysisForm() {
+export function JobAnalysisForm({ baseResumeId }: { baseResumeId?: string }) {
     const [jobDescription, setJobDescription] = useState("");
     const [analysis, setAnalysis] = useState<JobAnalysis | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -54,7 +54,7 @@ export function JobAnalysisForm() {
         setError(null);
         setAnalysis(null);
 
-        const result = await analyzeJobDescription(jobDescription);
+        const result = await analyzeJobDescription(jobDescription, baseResumeId);
         if ("error" in result) {
             setError(result.error);
         } else {
@@ -88,7 +88,7 @@ export function JobAnalysisForm() {
         setIsDownloading(true);
         setDownloadMessage(null);
 
-        const result = await generateAdaptedDocx(approvedChanges);
+        const result = await generateAdaptedDocx(approvedChanges, baseResumeId);
         if ("error" in result) {
             setDownloadMessage(result.error);
         } else {
@@ -130,7 +130,7 @@ export function JobAnalysisForm() {
                     value={jobDescription}
                     onChange={(event) => setJobDescription(event.target.value)}
                     placeholder="Cole aqui a descrição completa da vaga, incluindo email ou contato quando aparecerem."
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    className="w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 />
             </div>
             <Button
@@ -172,6 +172,18 @@ export function JobAnalysisForm() {
                             <div>
                                 <dt className="text-xs font-medium uppercase text-muted-foreground">Email</dt>
                                 <dd className="mt-1 text-sm">{analysis.recruiterEmail ?? "Não identificado"}</dd>
+                            </div>
+                            <div className="sm:col-span-2">
+                                <dt className="text-xs font-medium uppercase text-muted-foreground">Link do portal</dt>
+                                <dd className="mt-1 text-sm break-all">
+                                    {analysis.jobUrl ? (
+                                        <a href={analysis.jobUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline-offset-4 hover:underline">
+                                            {analysis.jobUrl}
+                                        </a>
+                                    ) : (
+                                        "Não identificado"
+                                    )}
+                                </dd>
                             </div>
                         </dl>
                     </div>
@@ -228,7 +240,7 @@ export function JobAnalysisForm() {
                                             rows={5}
                                             value={approvedChanges[index]?.approvedText ?? change.suggestedText}
                                             onChange={(event) => updateApprovedText(index, event.target.value)}
-                                            className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-normal normal-case outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
+                                            className="mt-2 w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm font-normal normal-case outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
                                         />
                                     </label>
                                 </div>
@@ -247,7 +259,7 @@ export function JobAnalysisForm() {
                                 rows={6}
                                 value={linkedinMessage}
                                 onChange={(event) => setLinkedinMessage(event.target.value)}
-                                className="mt-3 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
+                                className="mt-3 w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
                             />
                         </div>
                         <div className="rounded-md border p-4">
@@ -271,7 +283,7 @@ export function JobAnalysisForm() {
                                 rows={5}
                                 value={emailMessage}
                                 onChange={(event) => setEmailMessage(event.target.value)}
-                                className="mt-3 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
+                                className="mt-3 w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
                                 aria-label="Mensagem do email"
                             />
                         </div>
@@ -305,11 +317,13 @@ export function JobAnalysisForm() {
                         </p>
                         {hasDownloaded ? (
                             <ApplicationForm
+                                baseResumeId={baseResumeId}
                                 initialValues={{
                                     roleName: analysis.roleName,
                                     company: analysis.company,
                                     recruiterName: analysis.recruiterName,
                                     recruiterEmail: analysis.recruiterEmail,
+                                    jobUrl: analysis.jobUrl,
                                     briefDescription: analysis.briefDescription,
                                 }}
                                 reviewData={{

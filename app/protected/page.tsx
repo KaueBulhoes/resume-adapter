@@ -2,8 +2,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import Link from "next/link";
 
-import { BaseResumeUpload } from "@/components/base-resume-upload";
-import { JobAnalysisForm } from "@/components/job-analysis-form";
+import { ResumeWorkspace, type BaseResumeOption } from "@/components/resume-workspace";
 import { createClient } from "@/lib/supabase/server";
 
 async function loadDashboardData() {
@@ -16,12 +15,13 @@ async function loadDashboardData() {
     redirect("/auth/login");
   }
 
-  const [{ data: baseResume }, { count: applicationCount }, { data: applications }] = await Promise.all([
+  const [{ data: baseResumes }, { count: applicationCount }, { data: applications }] = await Promise.all([
     supabase
       .from("base_resumes")
-      .select("original_filename, mime_type, file_size, updated_at")
+      .select("id, label, original_filename, is_default, updated_at")
       .eq("user_id", user.id)
-      .maybeSingle(),
+      .order("is_default", { ascending: false })
+      .order("created_at", { ascending: false }),
     supabase
       .from("applications")
       .select("id", { count: "exact", head: true })
@@ -35,7 +35,7 @@ async function loadDashboardData() {
   ]);
 
   return {
-    baseResume,
+    baseResumes: baseResumes ?? [],
     applicationCount: applicationCount ?? 0,
     applications: applications ?? [],
     email: user.email,
@@ -57,7 +57,15 @@ export default function ProtectedPage() {
 }
 
 async function DashboardData() {
-  const { baseResume, applicationCount, applications, email } = await loadDashboardData();
+  const { baseResumes, applicationCount, applications, email } = await loadDashboardData();
+
+  const resumeOptions: BaseResumeOption[] = baseResumes.map((resume) => ({
+    id: resume.id,
+    label: resume.label,
+    originalFilename: resume.original_filename,
+    isDefault: resume.is_default,
+    updatedAt: resume.updated_at,
+  }));
 
   return (
     <div className="flex w-full flex-1 flex-col gap-10">
@@ -65,50 +73,11 @@ async function DashboardData() {
         <p className="text-sm text-muted-foreground">{email}</p>
         <h1 className="text-3xl font-semibold tracking-tight">Seu espaço de candidaturas</h1>
         <p className="max-w-2xl text-muted-foreground">
-          Mantenha seu currículo-base salvo e prepare cada candidatura a partir da vaga.
+          Mantenha seus currículos-base salvos e prepare cada candidatura a partir da vaga.
         </p>
       </header>
 
-      <section className="rounded-lg border bg-card p-6 shadow-sm">
-        <div className="mb-6 flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-xl font-semibold">Currículo-base</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Este arquivo será usado como fonte para as próximas adaptações.
-            </p>
-          </div>
-          {baseResume && (
-            <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium">
-              Salvo
-            </span>
-          )}
-        </div>
-
-        {baseResume ? (
-          <div className="mb-6 rounded-md border bg-background p-4 text-sm">
-            <p className="font-medium">{baseResume.original_filename}</p>
-            <p className="mt-1 text-muted-foreground">
-              Atualizado em {new Date(baseResume.updated_at).toLocaleDateString("pt-BR")}
-            </p>
-          </div>
-        ) : (
-          <div className="mb-6 rounded-md border border-dashed p-5 text-sm text-muted-foreground">
-            Nenhum currículo-base foi salvo ainda.
-          </div>
-        )}
-
-        <BaseResumeUpload hasResume={Boolean(baseResume)} />
-      </section>
-
-      <section className="rounded-lg border bg-card p-6 shadow-sm">
-        <div className="mb-6">
-          <h2 className="text-xl font-semibold">Preparar uma candidatura</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Cole a vaga primeiro. A candidatura só será salva depois da revisão.
-          </p>
-        </div>
-        <JobAnalysisForm />
-      </section>
+      <ResumeWorkspace resumes={resumeOptions} />
 
       <section className="rounded-lg border bg-card p-6 shadow-sm">
         <div className="mb-6 flex items-center justify-between gap-4">
@@ -156,7 +125,7 @@ async function DashboardData() {
         <div className="rounded-lg border bg-card p-6">
           <p className="text-sm text-muted-foreground">Próximo passo</p>
           <p className="mt-2 font-medium">
-            {baseResume ? "Registrar uma vaga para adaptar" : "Salvar seu currículo-base"}
+            {resumeOptions.length > 0 ? "Registrar uma vaga para adaptar" : "Salvar seu currículo-base"}
           </p>
         </div>
       </section>

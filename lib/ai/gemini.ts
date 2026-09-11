@@ -5,6 +5,7 @@ export type JobAnalysis = {
   company: string | null;
   recruiterName: string | null;
   recruiterEmail: string | null;
+  jobUrl: string | null;
   briefDescription: string;
   requirements: Array<{
     requirement: string;
@@ -65,6 +66,7 @@ Analise o currículo-base e a descrição da vaga abaixo. Retorne SOMENTE JSON v
   "company": string|null,
   "recruiterName": string|null,
   "recruiterEmail": string|null,
+  "jobUrl": string|null,
   "briefDescription": string,
   "requirements": [{"requirement": string, "match": "strong"|"adjacent"|"missing", "evidence": string, "suggestedChange": string|null}],
   "resumeChanges": [{"section": string, "category": "professional_experience"|"summary"|"project"|"skills", "currentText": string, "suggestedText": string, "rationale": string}],
@@ -89,6 +91,7 @@ Regras obrigatórias:
 - A resposta final deve conter mudanças reais em todas as áreas do currículo que possam ser adaptadas com segurança, não apenas uma análise de requisitos.
 - Se uma experiência profissional não tiver relação suficiente com a vaga, não invente relação; registre isso em requirements, mas priorize as experiências relacionadas.
 - Se empresa, recrutador ou email não aparecerem, use null.
+- jobUrl deve ser a URL do anúncio da vaga (Gupy, Indeed, LinkedIn, Solides, etc.) se aparecer no texto; caso contrário use null. Não invente URLs.
 - briefDescription deve ser um resumo curto da vaga, preservando os requisitos mais relevantes.
 - A mensagem de LinkedIn deve ser curta, humana e ter um call to action simples.
 - O email deve ser breve, contextualizado e ter assunto.

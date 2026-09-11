@@ -6,6 +6,7 @@ import { extractDocumentText } from "@/lib/documents/extract-text";
 
 export async function analyzeJobDescription(
   jobDescription: string,
+  baseResumeId?: string,
 ): Promise<{ analysis: JobAnalysis } | { error: string }> {
   const normalizedDescription = jobDescription.trim();
 
@@ -22,11 +23,14 @@ export async function analyzeJobDescription(
     return { error: "Sua sessão expirou. Entre novamente para continuar." };
   }
 
-  const { data: baseResume, error: resumeError } = await supabase
+  const baseQuery = supabase
     .from("base_resumes")
     .select("storage_path, mime_type")
-    .eq("user_id", user.id)
-    .maybeSingle();
+    .eq("user_id", user.id);
+
+  const { data: baseResume, error: resumeError } = baseResumeId
+    ? await baseQuery.eq("id", baseResumeId).maybeSingle()
+    : await baseQuery.order("is_default", { ascending: false }).order("created_at", { ascending: false }).limit(1).maybeSingle();
 
   if (resumeError || !baseResume) {
     return { error: "Salve um currículo-base antes de analisar uma vaga." };

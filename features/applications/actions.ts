@@ -15,7 +15,9 @@ export async function createApplication(formData: FormData) {
   const submissionDate = String(formData.get("submissionDate") ?? "").trim();
 
   const notes = String(formData.get("notes") ?? "").trim();
+  const jobUrl = String(formData.get("jobUrl") ?? "").trim();
   const adaptationPayload = String(formData.get("adaptationPayload") ?? "");
+  const baseResumeId = String(formData.get("baseResumeId") ?? "").trim();
   const downloadConfirmed = formData.get("downloadConfirmed") === "true";
 
   if (!roleName || !briefDescription || !submissionDate || !downloadConfirmed) {
@@ -24,6 +26,10 @@ export async function createApplication(formData: FormData) {
 
   if (recruiterEmail && !/^\S+@\S+\.\S+$/.test(recruiterEmail)) {
     return { error: "Informe um email de recrutador válido." };
+  }
+
+  if (jobUrl && !/^https?:\/\/\S+$/i.test(jobUrl)) {
+    return { error: "Informe um link do portal válido (começando com http:// ou https://)." };
   }
 
   const supabase = await createClient();
@@ -50,11 +56,18 @@ export async function createApplication(formData: FormData) {
     return { error: "A revisão da adaptação não está disponível. Analise a vaga novamente." };
   }
 
-  const { data: baseResume } = await supabase
+  const baseQuery = supabase
     .from("base_resumes")
     .select("id, mime_type")
-    .eq("user_id", user.id)
-    .maybeSingle();
+    .eq("user_id", user.id);
+
+  const { data: baseResume } = baseResumeId
+    ? await baseQuery.eq("id", baseResumeId).maybeSingle()
+    : await baseQuery
+        .order("is_default", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
   if (!baseResume) {
     return { error: "O currículo-base não está disponível para registrar a adaptação." };
@@ -71,6 +84,7 @@ export async function createApplication(formData: FormData) {
     brief_description: briefDescription,
     submission_date: submissionDate,
     notes: notes || null,
+    job_url: jobUrl || null,
     })
     .select("id")
     .single();
@@ -151,3 +165,44 @@ export async function createApplication(formData: FormData) {
   revalidatePath("/protected");
   return { success: true };
 }
+
+const VALID_STATUSES = new Set([
+  "sent",
+  "rejected",
+  "cancelled",
+  "in_stages",
+  "expired",
+]);
+
+export async function updateApplicationStatus(formData: FormData) {
+  const applicationId = String(formData.get("applicationId") ?? "").trim();
+  const status = String(formData.get("status") ?? "").trim();
+
+  if (!applicationId || !VALID_STATUSES.has(status)) {
+    return { error: "Status inválido." };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Sua sessão expirou. Entre novamente para continuar." };
+  }
+
+  const { error } = await supabase
+    .from("applications")
+    .update({ status })
+    .eq("id", applicationId)
+    .eq("user_id", user.id);
+
+  if (error) {
+    return { error: "Não foi possível atualizar o status." };
+  }
+
+  revalidatePath("/protected/applications");
+  revalidatePath("/protected");
+  return { success: true };
+}
+

@@ -10,6 +10,7 @@ export type ApplicationInitialValues = {
     company?: string | null;
     recruiterName?: string | null;
     recruiterEmail?: string | null;
+    jobUrl?: string | null;
     briefDescription?: string | null;
 };
 
@@ -25,10 +26,12 @@ export type ApplicationReviewData = {
 export function ApplicationForm({
     initialValues,
     reviewData,
+    baseResumeId,
     onSaved,
 }: {
     initialValues?: ApplicationInitialValues;
     reviewData: ApplicationReviewData;
+    baseResumeId?: string;
     onSaved?: () => void;
 }) {
     const formRef = useRef<HTMLFormElement>(null);
@@ -52,6 +55,7 @@ export function ApplicationForm({
     return (
         <form ref={formRef} action={handleSubmit} className="space-y-5">
             <input type="hidden" name="downloadConfirmed" value="true" />
+            <input type="hidden" name="baseResumeId" value={baseResumeId ?? ""} />
             <input type="hidden" name="adaptationPayload" value={JSON.stringify(reviewData)} />
             <div className="grid gap-5 sm:grid-cols-2">
                 <label className="grid gap-2 text-sm font-medium">
@@ -103,6 +107,16 @@ export function ApplicationForm({
                     />
                 </label>
                 <label className="grid gap-2 text-sm font-medium sm:col-span-2">
+                    Link do portal da vaga
+                    <input
+                        name="jobUrl"
+                        type="url"
+                        defaultValue={initialValues?.jobUrl ?? ""}
+                        placeholder="https://... (Gupy, Indeed, LinkedIn, Solides)"
+                        className="h-10 rounded-md border border-input bg-background px-3 font-normal outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    />
+                </label>
+                <label className="grid gap-2 text-sm font-medium sm:col-span-2">
                     Breve descrição da vaga
                     <textarea
                         name="briefDescription"
@@ -110,7 +124,7 @@ export function ApplicationForm({
                         defaultValue={initialValues?.briefDescription ?? ""}
                         rows={4}
                         placeholder="Resumo dos requisitos e do contexto da vaga"
-                        className="rounded-md border border-input bg-background px-3 py-2 font-normal outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                        className="resize-none rounded-md border border-input bg-background px-3 py-2 font-normal outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                     />
                 </label>
                 <label className="grid gap-2 text-sm font-medium sm:col-span-2">
@@ -119,7 +133,7 @@ export function ApplicationForm({
                         name="notes"
                         rows={3}
                         placeholder="Anotações para acompanhar esta candidatura"
-                        className="rounded-md border border-input bg-background px-3 py-2 font-normal outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                        className="resize-none rounded-md border border-input bg-background px-3 py-2 font-normal outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                     />
                 </label>
             </div>

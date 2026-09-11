@@ -126,6 +126,7 @@ function replaceTextAcrossRuns(xml: string, currentText: string, approvedText: s
 
 export async function generateAdaptedDocx(
   changes: ApprovedResumeChange[],
+  baseResumeId?: string,
 ): Promise<{ fileBase64: string; filename: string; storagePath: string; replacedCount: number } | { error: string }> {
   const validChanges = changes.filter(
     (change) =>
@@ -147,11 +148,14 @@ export async function generateAdaptedDocx(
     return { error: "Sua sessão expirou. Entre novamente para continuar." };
   }
 
-  const { data: baseResume } = await supabase
+  const baseQuery = supabase
     .from("base_resumes")
     .select("storage_path, original_filename, mime_type")
-    .eq("user_id", user.id)
-    .maybeSingle();
+    .eq("user_id", user.id);
+
+  const { data: baseResume } = baseResumeId
+    ? await baseQuery.eq("id", baseResumeId).maybeSingle()
+    : await baseQuery.order("is_default", { ascending: false }).order("created_at", { ascending: false }).limit(1).maybeSingle();
 
   if (!baseResume || baseResume.mime_type !== "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
     return { error: "O download adaptado desta primeira versão exige um currículo-base DOCX." };

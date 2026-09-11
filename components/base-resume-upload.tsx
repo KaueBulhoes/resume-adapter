@@ -31,12 +31,22 @@ export function BaseResumeUpload({
         <form ref={formRef} action={handleSubmit} className="space-y-4">
             <div>
                 <label htmlFor="resume" className="text-sm font-medium">
-                    {hasResume ? "Substituir currículo-base" : "Adicionar currículo-base"}
+                    {hasResume ? "Adicionar outro currículo-base" : "Adicionar currículo-base"}
                 </label>
                 <p className="mt-1 text-sm text-muted-foreground">
-                    PDF ou DOCX, com no máximo 10 MB.
+                    PDF ou DOCX, com no máximo 10 MB. Você pode manter mais de um (ex.: Português e Inglês).
                 </p>
             </div>
+            <label className="grid gap-2 text-sm font-medium">
+                Nome do currículo
+                <input
+                    name="label"
+                    required
+                    maxLength={60}
+                    placeholder="Ex.: Português, Inglês, Foco em dados"
+                    className="h-10 rounded-md border border-input bg-background px-3 font-normal outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                />
+            </label>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <input
                     id="resume"

@@ -34,6 +34,7 @@ export function JobAnalysisForm() {
     const [isDownloading, setIsDownloading] = useState(false);
     const [downloadMessage, setDownloadMessage] = useState<string | null>(null);
     const [hasDownloaded, setHasDownloaded] = useState(false);
+    const [resumeStoragePath, setResumeStoragePath] = useState("");
 
     function resetFlow() {
         setJobDescription("");
@@ -43,6 +44,7 @@ export function JobAnalysisForm() {
         setEmailSubject("");
         setEmailMessage("");
         setHasDownloaded(false);
+        setResumeStoragePath("");
         setDownloadMessage(null);
         setError(null);
     }
@@ -103,6 +105,7 @@ export function JobAnalysisForm() {
             link.remove();
             URL.revokeObjectURL(url);
             setHasDownloaded(result.replacedCount > 0);
+            setResumeStoragePath(result.storagePath);
             setDownloadMessage(
                 result.replacedCount > 0
                     ? "DOCX adaptado baixado. Revise o arquivo antes de enviar."
@@ -315,6 +318,7 @@ export function JobAnalysisForm() {
                                     linkedinMessage,
                                     emailSubject,
                                     emailMessage,
+                                    resumeStoragePath,
                                 } satisfies ApplicationReviewData}
                                 onSaved={resetFlow}
                             />

@@ -19,6 +19,7 @@ export type ApplicationReviewData = {
     linkedinMessage: string;
     emailSubject: string;
     emailMessage: string;
+    resumeStoragePath: string;
 };
 
 export function ApplicationForm({

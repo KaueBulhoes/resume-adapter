@@ -41,6 +41,7 @@ export async function createApplication(formData: FormData) {
     linkedinMessage: string;
     emailSubject: string;
     emailMessage: string;
+    resumeStoragePath: string;
   };
 
   try {
@@ -112,6 +113,14 @@ export async function createApplication(formData: FormData) {
   }
 
   const { error: outputsError } = await supabase.from("generated_outputs").insert([
+    {
+      user_id: user.id,
+      application_id: application.id,
+      adaptation_id: adaptation.id,
+      output_type: "resume_docx",
+      storage_path: adaptationData.resumeStoragePath,
+      mime_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    },
     {
       user_id: user.id,
       application_id: application.id,

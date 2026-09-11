@@ -126,7 +126,7 @@ function replaceTextAcrossRuns(xml: string, currentText: string, approvedText: s
 
 export async function generateAdaptedDocx(
   changes: ApprovedResumeChange[],
-): Promise<{ fileBase64: string; filename: string; replacedCount: number } | { error: string }> {
+): Promise<{ fileBase64: string; filename: string; storagePath: string; replacedCount: number } | { error: string }> {
   const validChanges = changes.filter(
     (change) =>
       change.currentText.trim() &&
@@ -191,10 +191,22 @@ export async function generateAdaptedDocx(
   zip.file("word/document.xml", documentXml);
   const output = await zip.generateAsync({ type: "base64" });
   const originalName = baseResume.original_filename.replace(/\.docx$/i, "");
+  const storagePath = `${user.id}/generated/${crypto.randomUUID()}.docx`;
+  const { error: outputUploadError } = await supabase.storage
+    .from("resume-documents")
+    .upload(storagePath, Uint8Array.from(atob(output), (character) => character.charCodeAt(0)), {
+      contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      upsert: false,
+    });
+
+  if (outputUploadError) {
+    return { error: "Não foi possível armazenar o currículo adaptado." };
+  }
 
   return {
     fileBase64: output,
     filename: `${originalName} - adaptado.docx`,
+    storagePath,
     replacedCount,
   };
 }

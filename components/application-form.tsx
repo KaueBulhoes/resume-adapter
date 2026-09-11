@@ -24,9 +24,11 @@ export type ApplicationReviewData = {
 export function ApplicationForm({
     initialValues,
     reviewData,
+    onSaved,
 }: {
     initialValues?: ApplicationInitialValues;
     reviewData: ApplicationReviewData;
+    onSaved?: () => void;
 }) {
     const formRef = useRef<HTMLFormElement>(null);
     const [message, setMessage] = useState<string | null>(null);
@@ -42,6 +44,7 @@ export function ApplicationForm({
 
         if (result.success) {
             formRef.current?.reset();
+            onSaved?.();
         }
     }
 

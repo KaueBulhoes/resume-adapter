@@ -75,7 +75,14 @@ export async function createApplication(formData: FormData) {
     .single();
 
   if (error || !application) {
-    return { error: "Não foi possível salvar a candidatura." };
+    console.error("application_insert_failed", error?.code ?? "unknown", error?.message ?? "unknown");
+    return {
+      error: error?.code === "23502"
+        ? "A empresa é obrigatória no banco atual. Execute a migration 20260911000200 no Supabase."
+        : error?.code === "42703"
+          ? "A coluna de observações não existe. Execute a migration 20260911000200 no Supabase."
+          : "Não foi possível salvar a candidatura. Verifique se as migrations estão atualizadas.",
+    };
   }
 
   const { data: adaptation, error: adaptationError } = await supabase
@@ -99,6 +106,7 @@ export async function createApplication(formData: FormData) {
     .single();
 
   if (adaptationError || !adaptation) {
+    console.error("adaptation_insert_failed", adaptationError?.code ?? "unknown", adaptationError?.message ?? "unknown");
     await supabase.from("applications").delete().eq("id", application.id);
     return { error: "Não foi possível salvar a adaptação aprovada." };
   }
@@ -126,6 +134,7 @@ export async function createApplication(formData: FormData) {
   ]);
 
   if (outputsError) {
+    console.error("generated_outputs_insert_failed", outputsError.code, outputsError.message);
     await supabase.from("applications").delete().eq("id", application.id);
     return { error: "Não foi possível salvar as mensagens revisadas." };
   }

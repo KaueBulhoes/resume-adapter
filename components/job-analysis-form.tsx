@@ -35,6 +35,18 @@ export function JobAnalysisForm() {
     const [downloadMessage, setDownloadMessage] = useState<string | null>(null);
     const [hasDownloaded, setHasDownloaded] = useState(false);
 
+    function resetFlow() {
+        setJobDescription("");
+        setAnalysis(null);
+        setApprovedChanges([]);
+        setLinkedinMessage("");
+        setEmailSubject("");
+        setEmailMessage("");
+        setHasDownloaded(false);
+        setDownloadMessage(null);
+        setError(null);
+    }
+
     async function handleAnalyze() {
         setIsAnalyzing(true);
         setError(null);
@@ -70,7 +82,7 @@ export function JobAnalysisForm() {
         );
     }
 
-    async function handleDownload() {
+    async function handleDownload(resetAfterDownload = false) {
         setIsDownloading(true);
         setDownloadMessage(null);
 
@@ -78,16 +90,27 @@ export function JobAnalysisForm() {
         if ("error" in result) {
             setDownloadMessage(result.error);
         } else {
+            const binary = atob(result.fileBase64);
+            const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+            const url = URL.createObjectURL(new Blob([bytes], {
+                type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            }));
             const link = document.createElement("a");
-            link.href = `data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,${result.fileBase64}`;
+            link.href = url;
             link.download = result.filename;
+            document.body.appendChild(link);
             link.click();
+            link.remove();
+            URL.revokeObjectURL(url);
             setHasDownloaded(result.replacedCount > 0);
             setDownloadMessage(
                 result.replacedCount > 0
                     ? "DOCX adaptado baixado. Revise o arquivo antes de enviar."
                     : "DOCX baixado, mas nenhum trecho foi localizado exatamente no arquivo original. Revise antes de enviar.",
             );
+            if (resetAfterDownload && result.replacedCount > 0) {
+                window.setTimeout(resetFlow, 0);
+            }
         }
         setIsDownloading(false);
     }
@@ -257,8 +280,16 @@ export function JobAnalysisForm() {
                             Aprove as alterações acima para baixar uma cópia DOCX sem substituir o currículo-base.
                         </p>
                         <div className="mt-4 flex flex-wrap items-center gap-4">
-                            <Button type="button" onClick={handleDownload} disabled={isDownloading}>
+                            <Button type="button" onClick={() => handleDownload()} disabled={isDownloading}>
                                 {isDownloading ? "Gerando DOCX..." : "Aprovar e baixar DOCX"}
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => handleDownload(true)}
+                                disabled={isDownloading}
+                            >
+                                Baixar sem registrar
                             </Button>
                             {downloadMessage && <p className="text-sm text-muted-foreground" role="status">{downloadMessage}</p>}
                         </div>
@@ -285,6 +316,7 @@ export function JobAnalysisForm() {
                                     emailSubject,
                                     emailMessage,
                                 } satisfies ApplicationReviewData}
+                                onSaved={resetFlow}
                             />
                         ) : (
                             <p className="rounded-md bg-muted p-4 text-sm text-muted-foreground">

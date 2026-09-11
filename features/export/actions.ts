@@ -29,6 +29,30 @@ function decodeXml(value: string) {
     .replace(/&amp;/g, "&");
 }
 
+function normalizedWithMap(value: string) {
+  const normalized: string[] = [];
+  const map: number[] = [];
+  let previousWasSpace = false;
+
+  for (let index = 0; index < value.length; index += 1) {
+    const character = value[index];
+    if (/\s/.test(character)) {
+      if (!previousWasSpace) {
+        normalized.push(" ");
+        map.push(index);
+      }
+      previousWasSpace = true;
+      continue;
+    }
+
+    normalized.push(character);
+    map.push(index);
+    previousWasSpace = false;
+  }
+
+  return { value: normalized.join(""), map };
+}
+
 function replaceTextAcrossRuns(xml: string, currentText: string, approvedText: string) {
   const nodePattern = /<w:t([^>]*)>([\s\S]*?)<\/w:t>/g;
   const nodes: Array<{
@@ -58,12 +82,18 @@ function replaceTextAcrossRuns(xml: string, currentText: string, approvedText: s
     });
   }
 
-  const start = plainText.indexOf(currentText);
-  if (start < 0) {
+  const normalizedDocument = normalizedWithMap(plainText);
+  const normalizedTarget = normalizedWithMap(currentText);
+  const normalizedStart = normalizedDocument.value.indexOf(normalizedTarget.value);
+  if (normalizedStart < 0) {
     return { xml, replaced: false };
   }
 
-  const end = start + currentText.length;
+  const start = normalizedDocument.map[normalizedStart];
+  const normalizedEnd = normalizedStart + normalizedTarget.value.length;
+  const end = normalizedEnd < normalizedDocument.map.length
+    ? normalizedDocument.map[normalizedEnd]
+    : plainText.length;
   const firstNodeIndex = nodes.findIndex((node) => start >= node.textStart && start < node.textEnd);
   const lastNodeIndex = nodes.findIndex((node) => end > node.textStart && end <= node.textEnd);
 

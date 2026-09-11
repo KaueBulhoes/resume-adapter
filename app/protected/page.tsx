@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import Link from "next/link";
 
 import { BaseResumeUpload } from "@/components/base-resume-upload";
 import { JobAnalysisForm } from "@/components/job-analysis-form";
@@ -120,6 +121,11 @@ async function DashboardData() {
           <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium">
             {applicationCount} total
           </span>
+        </div>
+        <div className="mb-4">
+          <Link href="/protected/applications" className="text-sm font-medium underline underline-offset-4">
+            Ver histórico completo
+          </Link>
         </div>
         {applications.length > 0 ? (
           <div className="divide-y rounded-md border">

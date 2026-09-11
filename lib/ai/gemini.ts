@@ -14,6 +14,7 @@ export type JobAnalysis = {
   }>;
   resumeChanges: Array<{
     section: string;
+    category: "professional_experience" | "summary" | "project" | "skills";
     currentText: string;
     suggestedText: string;
     rationale: string;
@@ -54,7 +55,7 @@ Analise o currículo-base e a descrição da vaga abaixo. Retorne SOMENTE JSON v
   "recruiterEmail": string|null,
   "briefDescription": string,
   "requirements": [{"requirement": string, "match": "strong"|"adjacent"|"missing", "evidence": string, "suggestedChange": string|null}],
-  "resumeChanges": [{"section": string, "currentText": string, "suggestedText": string, "rationale": string}],
+  "resumeChanges": [{"section": string, "category": "professional_experience"|"summary"|"project"|"skills", "currentText": string, "suggestedText": string, "rationale": string}],
   "linkedinMessage": string,
   "emailSubject": string,
   "emailMessage": string
@@ -63,7 +64,14 @@ Analise o currículo-base e a descrição da vaga abaixo. Retorne SOMENTE JSON v
 Regras obrigatórias:
 - Não invente experiências, tecnologias, empresas, cargos, datas ou resultados.
 - Use match=missing quando o currículo não trouxer evidência suficiente.
-- Em resumeChanges, altere apenas a ênfase e a redação baseada em fatos presentes no currículo.
+- A prioridade de resumeChanges é EXPERIÊNCIA PROFISSIONAL, não o resumo ou projetos.
+- Primeiro identifique todas as experiências na seção EXPERIÊNCIA PROFISSIONAL do currículo.
+- Para cada experiência profissional relacionada a pelo menos um requisito da vaga, gere de 1 a 3 alterações concretas nos bullets daquela experiência.
+- Cada alteração de experiência deve usar category=professional_experience, section com empresa e cargo, e currentText copiado literalmente de um bullet existente do currículo.
+- currentText deve ser um trecho contínuo que realmente exista no currículo; não combine bullets diferentes e não o reescreva.
+- suggestedText deve preservar os fatos do currentText e apenas enfatizar tecnologias, integrações, APIs, bancos, arquitetura ou resultados já comprovados no currículo que sejam relevantes para a vaga.
+- Só gere alterações de summary, project ou skills depois de cobrir as experiências profissionais relacionadas.
+- Se uma experiência profissional não tiver relação suficiente com a vaga, não invente relação; registre isso em requirements, mas priorize as experiências relacionadas.
 - Se empresa, recrutador ou email não aparecerem, use null.
 - briefDescription deve ser um resumo curto da vaga, preservando os requisitos mais relevantes.
 - A mensagem de LinkedIn deve ser curta, humana e ter um call to action simples.

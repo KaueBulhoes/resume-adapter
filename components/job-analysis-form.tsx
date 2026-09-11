@@ -14,6 +14,13 @@ const matchLabels = {
     missing: "Não identificada",
 } as const;
 
+const categoryLabels = {
+    professional_experience: "Experiência profissional",
+    summary: "Resumo profissional",
+    project: "Projeto",
+    skills: "Competências",
+} as const;
+
 export function JobAnalysisForm() {
     const [jobDescription, setJobDescription] = useState("");
     const [analysis, setAnalysis] = useState<JobAnalysis | null>(null);
@@ -36,7 +43,13 @@ export function JobAnalysisForm() {
             setError(result.error);
         } else {
             setAnalysis(result.analysis);
-            setApprovedChanges(result.analysis.resumeChanges.map((change) => ({
+            const orderedChanges = [...result.analysis.resumeChanges].sort((first, second) => {
+                const firstIsExperience = first.category === "professional_experience";
+                const secondIsExperience = second.category === "professional_experience";
+                return Number(secondIsExperience) - Number(firstIsExperience);
+            });
+            setAnalysis({ ...result.analysis, resumeChanges: orderedChanges });
+            setApprovedChanges(orderedChanges.map((change) => ({
                 currentText: change.currentText,
                 approvedText: change.suggestedText,
             })));
@@ -158,12 +171,17 @@ export function JobAnalysisForm() {
                         <div>
                             <h3 className="text-lg font-semibold">Revisão das alterações no currículo</h3>
                             <p className="mt-1 text-sm text-muted-foreground">
-                                O texto sugerido será aplicado ao DOCX original somente depois da sua aprovação.
+                                As experiências profissionais relacionadas aparecem primeiro. O texto sugerido será aplicado ao DOCX original somente depois da sua aprovação.
                             </p>
                         </div>
                         {analysis.resumeChanges.map((change, index) => (
                             <div key={`${change.section}-${index}`} className="rounded-md border p-4">
-                                <p className="text-sm font-medium">{change.section}</p>
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="text-sm font-medium">{change.section}</p>
+                                    <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">
+                                        {categoryLabels[change.category] ?? "Alteração de currículo"}
+                                    </span>
+                                </div>
                                 <div className="mt-3 grid gap-4 lg:grid-cols-2">
                                     <div>
                                         <p className="mb-2 text-xs font-medium uppercase text-muted-foreground">Texto atual</p>

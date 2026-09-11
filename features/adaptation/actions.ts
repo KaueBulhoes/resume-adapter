@@ -67,6 +67,13 @@ export async function analyzeJobDescription(
       };
     }
 
+    if (errorCode === "gemini_no_adaptations") {
+      return {
+        error:
+          "A análise não encontrou alterações concretas no currículo. Tente novamente com a descrição completa da vaga.",
+      };
+    }
+
     if (errorCode.startsWith("gemini_request_failed_")) {
       return {
         error:

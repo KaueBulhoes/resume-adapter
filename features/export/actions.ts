@@ -98,11 +98,14 @@ export async function generateAdaptedDocx(
   changes: ApprovedResumeChange[],
 ): Promise<{ fileBase64: string; filename: string; replacedCount: number } | { error: string }> {
   const validChanges = changes.filter(
-    (change) => change.currentText.trim() && change.approvedText.trim(),
+    (change) =>
+      change.currentText.trim() &&
+      change.approvedText.trim() &&
+      change.currentText.trim() !== change.approvedText.trim(),
   );
 
   if (validChanges.length === 0) {
-    return { error: "Aprove pelo menos uma alteração antes de baixar o currículo." };
+    return { error: "Nenhuma alteração real foi aprovada para o currículo." };
   }
 
   const supabase = await createClient();

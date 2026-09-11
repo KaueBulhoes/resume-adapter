@@ -31,7 +31,19 @@ function parseModelJson(text: string): JobAnalysis {
     .replace(/^```\s*/i, "")
     .replace(/\s*```$/i, "");
 
-  return JSON.parse(normalized) as JobAnalysis;
+  const analysis = JSON.parse(normalized) as JobAnalysis;
+  const meaningfulChanges = analysis.resumeChanges?.filter(
+    (change) =>
+      change.currentText?.trim() &&
+      change.suggestedText?.trim() &&
+      change.currentText.trim() !== change.suggestedText.trim(),
+  );
+
+  if (!meaningfulChanges?.length) {
+    throw new Error("gemini_no_adaptations");
+  }
+
+  return { ...analysis, resumeChanges: meaningfulChanges };
 }
 
 export async function analyzeWithGemini(
@@ -69,13 +81,24 @@ Regras obrigatórias:
 - Para cada experiência profissional relacionada a pelo menos um requisito da vaga, gere de 1 a 3 alterações concretas nos bullets daquela experiência.
 - Cada alteração de experiência deve usar category=professional_experience, section com empresa e cargo, e currentText copiado literalmente de um bullet existente do currículo.
 - currentText deve ser um trecho contínuo que realmente exista no currículo; não combine bullets diferentes e não o reescreva.
-- suggestedText deve preservar os fatos do currentText e apenas enfatizar tecnologias, integrações, APIs, bancos, arquitetura ou resultados já comprovados no currículo que sejam relevantes para a vaga.
+- suggestedText deve ser uma reescrita MATERIALMENTE diferente de currentText, preservando os fatos e enfatizando tecnologias, integrações, APIs, bancos, arquitetura ou resultados já comprovados no currículo que sejam relevantes para a vaga.
+- Nunca retorne uma alteração quando suggestedText for igual ou quase igual a currentText.
+- Para o título/objetivo profissional e o resumo, gere alterações concretas quando o foco da vaga for diferente do título/resumo atual.
+- Para competências, reorganize e destaque primeiro as tecnologias pedidas pela vaga somente quando elas existirem no currículo.
 - Só gere alterações de summary, project ou skills depois de cobrir as experiências profissionais relacionadas.
+- A resposta final deve conter mudanças reais em todas as áreas do currículo que possam ser adaptadas com segurança, não apenas uma análise de requisitos.
 - Se uma experiência profissional não tiver relação suficiente com a vaga, não invente relação; registre isso em requirements, mas priorize as experiências relacionadas.
 - Se empresa, recrutador ou email não aparecerem, use null.
 - briefDescription deve ser um resumo curto da vaga, preservando os requisitos mais relevantes.
 - A mensagem de LinkedIn deve ser curta, humana e ter um call to action simples.
 - O email deve ser breve, contextualizado e ter assunto.
+
+Checklist antes de responder:
+1. Liste as experiências profissionais do currículo e escolha as relacionadas à vaga.
+2. Crie alterações de bullets para cada experiência relacionada.
+3. Adapte título/objetivo e resumo quando fizer sentido.
+4. Revise projetos e competências apenas com fatos existentes.
+5. Remova qualquer alteração cujo texto sugerido não seja diferente do original.
 
 CURRÍCULO-BASE:
 ${resumeText}

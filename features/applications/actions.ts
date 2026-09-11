@@ -258,3 +258,66 @@ export async function deleteApplication(formData: FormData) {
   return { success: true };
 }
 
+export async function deleteApplications(formData: FormData) {
+  const rawIds = String(formData.get("applicationIds") ?? "").trim();
+  const applicationIds = rawIds
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+
+  if (applicationIds.length === 0) {
+    return { error: "Selecione ao menos uma candidatura." };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Sua sessão expirou. Entre novamente para continuar." };
+  }
+
+  // Only operate on rows the user actually owns.
+  const { data: owned } = await supabase
+    .from("applications")
+    .select("id")
+    .eq("user_id", user.id)
+    .in("id", applicationIds);
+
+  const ownedIds = (owned ?? []).map((row) => row.id);
+
+  if (ownedIds.length === 0) {
+    return { error: "Nenhuma das candidaturas selecionadas foi encontrada." };
+  }
+
+  // Collect generated files to remove from storage before cascading DB delete.
+  const { data: outputs } = await supabase
+    .from("generated_outputs")
+    .select("storage_path")
+    .eq("user_id", user.id)
+    .in("application_id", ownedIds);
+
+  const storagePaths = (outputs ?? [])
+    .map((output) => output.storage_path)
+    .filter((path): path is string => Boolean(path));
+
+  if (storagePaths.length > 0) {
+    await supabase.storage.from("resume-documents").remove(storagePaths);
+  }
+
+  const { error: deleteError } = await supabase
+    .from("applications")
+    .delete()
+    .eq("user_id", user.id)
+    .in("id", ownedIds);
+
+  if (deleteError) {
+    return { error: "Não foi possível excluir as candidaturas selecionadas." };
+  }
+
+  revalidatePath("/home/applications");
+  revalidatePath("/home");
+  return { success: true, deletedCount: ownedIds.length };
+}
+

@@ -6,7 +6,7 @@ import { ArrowLeft, ChevronDown, ExternalLink, LayoutList, Table2, Trash2 } from
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { deleteApplication, updateApplicationStatus } from "@/features/applications/actions";
+import { deleteApplication, deleteApplications, updateApplicationStatus } from "@/features/applications/actions";
 import { isStale as isStalePure } from "@/lib/applications/status";
 import { cn } from "@/lib/utils";
 
@@ -138,28 +138,57 @@ function ResumeCell({ url }: { url: string | null }) {
 function AccordionCard({
   application,
   onStatusChange,
-  onDelete,
   pending,
+  selectionMode,
+  selected,
+  onToggleSelected,
 }: {
   application: ApplicationItem;
   onStatusChange: (id: string, status: ApplicationStatus) => void;
-  onDelete: (application: ApplicationItem) => void;
   pending: boolean;
+  selectionMode: boolean;
+  selected: boolean;
+  onToggleSelected: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const stale = isStale(application);
 
   return (
-    <article className="rounded-lg border bg-card shadow-sm">
+    <article
+      className={cn(
+        "flex items-stretch rounded-lg border bg-card shadow-sm transition-colors",
+        selectionMode && selected && "border-primary ring-1 ring-primary",
+      )}
+    >
+      {selectionMode && (
+        <label
+          className="flex cursor-pointer items-center px-4"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={() => onToggleSelected(application.id)}
+            aria-label={`Selecionar candidatura ${application.roleName}`}
+            className="size-4 cursor-pointer accent-primary"
+          />
+        </label>
+      )}
+      <div className="min-w-0 flex-1">
       <button
         type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-expanded={open}
+        onClick={() => (selectionMode ? onToggleSelected(application.id) : setOpen((value) => !value))}
+        aria-expanded={selectionMode ? undefined : open}
         className="flex w-full items-center justify-between gap-4 p-5 text-left"
       >
         <div className="flex flex-1 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-lg font-semibold">{application.roleName}</h2>
+            {application.company && (
+              <span className="text-lg font-medium text-muted-foreground">
+                · {application.company}
+              </span>
+            )}
             <StatusBadge application={application} onChange={onStatusChange} pending={pending} />
             {stale && <StaleTag />}
           </div>
@@ -171,31 +200,21 @@ function AccordionCard({
             </span>
           </div>
         </div>
-        <ChevronDown
-          className={cn(
-            "size-5 shrink-0 text-muted-foreground transition-transform duration-200",
-            open && "rotate-180",
-          )}
-        />
+        {!selectionMode && (
+          <ChevronDown
+            className={cn(
+              "size-5 shrink-0 text-muted-foreground transition-transform duration-200",
+              open && "rotate-180",
+            )}
+          />
+        )}
       </button>
-
-      <div className="flex justify-end border-t px-5 py-2">
-        <button
-          type="button"
-          onClick={() => onDelete(application)}
-          disabled={pending}
-          className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
-        >
-          <Trash2 className="size-3.5" />
-          Excluir candidatura
-        </button>
-      </div>
 
       {/* grid-rows trick: animates height smoothly, no layout jump */}
       <div
         className={cn(
           "grid transition-all duration-200 ease-out",
-          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+          open && !selectionMode ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
         )}
       >
         <div className="overflow-hidden">
@@ -244,6 +263,7 @@ function AccordionCard({
           </div>
         </div>
       </div>
+      </div>
     </article>
   );
 }
@@ -251,13 +271,17 @@ function AccordionCard({
 function AccordionView({
   applications,
   onStatusChange,
-  onDelete,
   pending,
+  selectionMode,
+  selectedIds,
+  onToggleSelected,
 }: {
   applications: ApplicationItem[];
   onStatusChange: (id: string, status: ApplicationStatus) => void;
-  onDelete: (application: ApplicationItem) => void;
   pending: boolean;
+  selectionMode: boolean;
+  selectedIds: Set<string>;
+  onToggleSelected: (id: string) => void;
 }) {
   return (
     <div className="space-y-4">
@@ -266,8 +290,10 @@ function AccordionView({
           key={application.id}
           application={application}
           onStatusChange={onStatusChange}
-          onDelete={onDelete}
           pending={pending}
+          selectionMode={selectionMode}
+          selected={selectedIds.has(application.id)}
+          onToggleSelected={onToggleSelected}
         />
       ))}
     </div>
@@ -361,6 +387,47 @@ export function ApplicationsView({ applications }: { applications: ApplicationIt
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<ApplicationItem | null>(null);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [confirmBulk, setConfirmBulk] = useState(false);
+
+  function exitSelection() {
+    setSelectionMode(false);
+    setSelectedIds(new Set());
+  }
+
+  function toggleSelected(id: string) {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  function confirmBulkDelete() {
+    setConfirmBulk(false);
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+
+    setError(null);
+    const previous = items;
+    // Optimistic removal.
+    setItems((current) => current.filter((item) => !selectedIds.has(item.id)));
+    exitSelection();
+    const formData = new FormData();
+    formData.set("applicationIds", ids.join(","));
+    startTransition(async () => {
+      const result = await deleteApplications(formData);
+      if (result?.error) {
+        setError(result.error);
+        setItems(previous);
+      }
+    });
+  }
 
   function handleStatusChange(id: string, status: ApplicationStatus) {
     setError(null);
@@ -433,43 +500,76 @@ export function ApplicationsView({ applications }: { applications: ApplicationIt
 
       {items.length > 0 ? (
         <div className="space-y-4">
-          <div className="flex w-fit items-center gap-1 rounded-md border bg-muted/30 p-1">
-            <button
-              type="button"
-              onClick={() => setMode("accordion")}
-              aria-pressed={mode === "accordion"}
-              className={cn(
-                "inline-flex items-center gap-2 rounded px-3 py-1.5 text-sm font-medium transition-colors",
-                mode === "accordion"
-                  ? "bg-background shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <LayoutList className="size-4" />
-              Cards
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode("table")}
-              aria-pressed={mode === "table"}
-              className={cn(
-                "inline-flex items-center gap-2 rounded px-3 py-1.5 text-sm font-medium transition-colors",
-                mode === "table"
-                  ? "bg-background shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <Table2 className="size-4" />
-              Tabela
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex w-fit items-center gap-1 rounded-md border bg-muted/30 p-1">
+              <button
+                type="button"
+                onClick={() => setMode("accordion")}
+                aria-pressed={mode === "accordion"}
+                className={cn(
+                  "inline-flex items-center gap-2 rounded px-3 py-1.5 text-sm font-medium transition-colors",
+                  mode === "accordion"
+                    ? "bg-background shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <LayoutList className="size-4" />
+                Cards
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("table")}
+                aria-pressed={mode === "table"}
+                className={cn(
+                  "inline-flex items-center gap-2 rounded px-3 py-1.5 text-sm font-medium transition-colors",
+                  mode === "table"
+                    ? "bg-background shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Table2 className="size-4" />
+                Tabela
+              </button>
+            </div>
+
+            {mode === "accordion" && (
+              selectionMode ? (
+                <div className="flex items-center gap-2">
+                  <Button variant="ghost" size="sm" onClick={exitSelection} disabled={pending}>
+                    Cancelar
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setConfirmBulk(true)}
+                    disabled={pending || selectedIds.size === 0}
+                  >
+                    <Trash2 className="size-4" />
+                    Excluir selecionados ({selectedIds.size})
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSelectionMode(true)}
+                  disabled={pending}
+                >
+                  <Trash2 className="size-4" />
+                  Excluir
+                </Button>
+              )
+            )}
           </div>
 
           {mode === "accordion" ? (
             <AccordionView
               applications={items}
               onStatusChange={handleStatusChange}
-              onDelete={setToDelete}
               pending={pending}
+              selectionMode={selectionMode}
+              selectedIds={selectedIds}
+              onToggleSelected={toggleSelected}
             />
           ) : (
             <TableView
@@ -500,6 +600,25 @@ export function ApplicationsView({ applications }: { applications: ApplicationIt
         cancelLabel="Cancelar"
         onCancel={() => setToDelete(null)}
         onConfirm={confirmDelete}
+      />
+
+      <ConfirmDialog
+        open={confirmBulk}
+        title="Excluir candidaturas selecionadas"
+        description={
+          <p>
+            Tem certeza de que deseja excluir{" "}
+            <strong>
+              {selectedIds.size} candidatura{selectedIds.size === 1 ? "" : "s"}
+            </strong>
+            ? Os currículos gerados e as mensagens serão removidos. Esta ação não pode ser
+            desfeita.
+          </p>
+        }
+        confirmLabel="Excluir"
+        cancelLabel="Cancelar"
+        onCancel={() => setConfirmBulk(false)}
+        onConfirm={confirmBulkDelete}
       />
     </div>
   );

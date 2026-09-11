@@ -13,10 +13,20 @@ export type ApplicationInitialValues = {
     briefDescription?: string | null;
 };
 
+export type ApplicationReviewData = {
+    changes: Array<{ currentText: string; approvedText: string }>;
+    requirements: unknown[];
+    linkedinMessage: string;
+    emailSubject: string;
+    emailMessage: string;
+};
+
 export function ApplicationForm({
     initialValues,
+    reviewData,
 }: {
     initialValues?: ApplicationInitialValues;
+    reviewData: ApplicationReviewData;
 }) {
     const formRef = useRef<HTMLFormElement>(null);
     const [message, setMessage] = useState<string | null>(null);
@@ -37,6 +47,8 @@ export function ApplicationForm({
 
     return (
         <form ref={formRef} action={handleSubmit} className="space-y-5">
+            <input type="hidden" name="downloadConfirmed" value="true" />
+            <input type="hidden" name="adaptationPayload" value={JSON.stringify(reviewData)} />
             <div className="grid gap-5 sm:grid-cols-2">
                 <label className="grid gap-2 text-sm font-medium">
                     Nome da vaga

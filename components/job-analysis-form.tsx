@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { ApplicationForm } from "@/components/application-form";
+import { ApplicationForm, type ApplicationReviewData } from "@/components/application-form";
 import { Button } from "@/components/ui/button";
 import { analyzeJobDescription } from "@/features/adaptation/actions";
 import { generateAdaptedDocx, type ApprovedResumeChange } from "@/features/export/actions";
@@ -32,6 +32,7 @@ export function JobAnalysisForm() {
     const [emailSubject, setEmailSubject] = useState("");
     const [isDownloading, setIsDownloading] = useState(false);
     const [downloadMessage, setDownloadMessage] = useState<string | null>(null);
+    const [hasDownloaded, setHasDownloaded] = useState(false);
 
     async function handleAnalyze() {
         setIsAnalyzing(true);
@@ -80,6 +81,7 @@ export function JobAnalysisForm() {
             link.href = `data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,${result.fileBase64}`;
             link.download = result.filename;
             link.click();
+            setHasDownloaded(result.replacedCount > 0);
             setDownloadMessage(
                 result.replacedCount > 0
                     ? "DOCX adaptado baixado. Revise o arquivo antes de enviar."
@@ -248,15 +250,28 @@ export function JobAnalysisForm() {
                         <p className="mt-1 mb-5 text-sm text-muted-foreground">
                             A empresa, o recrutador e as observações podem ser completados ou corrigidos antes de salvar.
                         </p>
-                        <ApplicationForm
-                            initialValues={{
-                                roleName: analysis.roleName,
-                                company: analysis.company,
-                                recruiterName: analysis.recruiterName,
-                                recruiterEmail: analysis.recruiterEmail,
-                                briefDescription: analysis.briefDescription,
-                            }}
-                        />
+                        {hasDownloaded ? (
+                            <ApplicationForm
+                                initialValues={{
+                                    roleName: analysis.roleName,
+                                    company: analysis.company,
+                                    recruiterName: analysis.recruiterName,
+                                    recruiterEmail: analysis.recruiterEmail,
+                                    briefDescription: analysis.briefDescription,
+                                }}
+                                reviewData={{
+                                    changes: approvedChanges,
+                                    requirements: analysis.requirements,
+                                    linkedinMessage,
+                                    emailSubject,
+                                    emailMessage,
+                                } satisfies ApplicationReviewData}
+                            />
+                        ) : (
+                            <p className="rounded-md bg-muted p-4 text-sm text-muted-foreground">
+                                Baixe o currículo adaptado com pelo menos uma alteração real para liberar o salvamento.
+                            </p>
+                        )}
                     </div>
                 </div>
             )}

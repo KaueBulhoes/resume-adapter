@@ -81,6 +81,13 @@ export async function analyzeJobDescription(
       };
     }
 
+    if (errorCode === "gemini_request_timeout") {
+      return {
+        error:
+          "O Gemini está demorando para responder. Tente novamente em alguns segundos; nenhum dado foi salvo.",
+      };
+    }
+
     return { error: "Não foi possível analisar a vaga. Tente novamente." };
   }
 }

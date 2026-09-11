@@ -51,7 +51,7 @@ export async function analyzeWithGemini(
   jobDescription: string,
 ): Promise<JobAnalysis> {
   const apiKey = process.env.GEMINI_API_KEY;
-  const configuredModel = process.env.GEMINI_MODEL ?? "gemini-flash-lite-latest";
+  const configuredModel = process.env.GEMINI_MODEL ?? "gemini-3.5-flash";
 
   if (!apiKey) {
     throw new Error("gemini_key_missing");
@@ -107,7 +107,7 @@ DESCRIÇÃO DA VAGA:
 ${jobDescription}`;
 
   const models = Array.from(
-    new Set([configuredModel, "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3.5-flash"]),
+    new Set([configuredModel, "gemini-3.5-flash", "gemini-flash-lite-latest"]),
   );
   let lastRetryableError = "gemini_request_failed_503";
 
@@ -120,7 +120,7 @@ ${jobDescription}`;
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(20_000),
+          signal: AbortSignal.timeout(model === models[0] ? 30_000 : 15_000),
           body: JSON.stringify({
             contents: [{ role: "user", parts: [{ text: prompt }] }],
             generationConfig: {

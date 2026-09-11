@@ -3,6 +3,13 @@
 # the lines between the markers below; lines outside are untouched.
 
 # Personal / per-developer (do NOT commit)
+.env
+.env.*
+!.env.example
+node_modules/
+.next/
+out/
+supabase/.temp/
 .wize/config/user.toml
 .wize/scratch/
 .wize/.local/
@@ -22,3 +29,4 @@
 .opencode/commands/wize-*.md
 .wize/agents/wize-*.md
 # <<< wize-dev-kit (managed) <<<
+node_modules

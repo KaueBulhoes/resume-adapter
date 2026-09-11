@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ApplicationForm } from "@/components/application-form";
 import { Button } from "@/components/ui/button";
 import { analyzeJobDescription } from "@/features/adaptation/actions";
+import { generateAdaptedDocx, type ApprovedResumeChange } from "@/features/export/actions";
 import type { JobAnalysis } from "@/lib/ai/gemini";
 
 const matchLabels = {
@@ -18,6 +19,12 @@ export function JobAnalysisForm() {
     const [analysis, setAnalysis] = useState<JobAnalysis | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
+    const [approvedChanges, setApprovedChanges] = useState<ApprovedResumeChange[]>([]);
+    const [linkedinMessage, setLinkedinMessage] = useState("");
+    const [emailMessage, setEmailMessage] = useState("");
+    const [emailSubject, setEmailSubject] = useState("");
+    const [isDownloading, setIsDownloading] = useState(false);
+    const [downloadMessage, setDownloadMessage] = useState<string | null>(null);
 
     async function handleAnalyze() {
         setIsAnalyzing(true);
@@ -29,8 +36,44 @@ export function JobAnalysisForm() {
             setError(result.error);
         } else {
             setAnalysis(result.analysis);
+            setApprovedChanges(result.analysis.resumeChanges.map((change) => ({
+                currentText: change.currentText,
+                approvedText: change.suggestedText,
+            })));
+            setLinkedinMessage(result.analysis.linkedinMessage);
+            setEmailSubject(result.analysis.emailSubject);
+            setEmailMessage(result.analysis.emailMessage);
         }
         setIsAnalyzing(false);
+    }
+
+    function updateApprovedText(index: number, approvedText: string) {
+        setApprovedChanges((changes) =>
+            changes.map((change, changeIndex) =>
+                changeIndex === index ? { ...change, approvedText } : change,
+            ),
+        );
+    }
+
+    async function handleDownload() {
+        setIsDownloading(true);
+        setDownloadMessage(null);
+
+        const result = await generateAdaptedDocx(approvedChanges);
+        if ("error" in result) {
+            setDownloadMessage(result.error);
+        } else {
+            const link = document.createElement("a");
+            link.href = `data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,${result.fileBase64}`;
+            link.download = result.filename;
+            link.click();
+            setDownloadMessage(
+                result.replacedCount > 0
+                    ? "DOCX adaptado baixado. Revise o arquivo antes de enviar."
+                    : "DOCX baixado, mas nenhum trecho foi localizado exatamente no arquivo original. Revise antes de enviar.",
+            );
+        }
+        setIsDownloading(false);
     }
 
     return (
@@ -111,27 +154,74 @@ export function JobAnalysisForm() {
                         </div>
                     </div>
 
-                    <div>
-                        <h3 className="mb-3 text-lg font-semibold">Sugestões para o currículo</h3>
-                        <div className="space-y-3">
-                            {analysis.resumeChanges.map((change) => (
-                                <div key={`${change.section}-${change.suggestedText}`} className="rounded-md border p-4">
-                                    <p className="text-sm font-medium">{change.section}</p>
-                                    <p className="mt-2 text-sm">{change.suggestedText}</p>
-                                    <p className="mt-2 text-sm text-muted-foreground">{change.rationale}</p>
-                                </div>
-                            ))}
+                    <div className="space-y-4">
+                        <div>
+                            <h3 className="text-lg font-semibold">Revisão das alterações no currículo</h3>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                                O texto sugerido será aplicado ao DOCX original somente depois da sua aprovação.
+                            </p>
                         </div>
+                        {analysis.resumeChanges.map((change, index) => (
+                            <div key={`${change.section}-${index}`} className="rounded-md border p-4">
+                                <p className="text-sm font-medium">{change.section}</p>
+                                <div className="mt-3 grid gap-4 lg:grid-cols-2">
+                                    <div>
+                                        <p className="mb-2 text-xs font-medium uppercase text-muted-foreground">Texto atual</p>
+                                        <p className="min-h-24 rounded-md bg-muted p-3 text-sm">{change.currentText || "Trecho não identificado pelo agente."}</p>
+                                    </div>
+                                    <label className="text-xs font-medium uppercase text-muted-foreground">
+                                        Texto aprovado
+                                        <textarea
+                                            rows={5}
+                                            value={approvedChanges[index]?.approvedText ?? change.suggestedText}
+                                            onChange={(event) => updateApprovedText(index, event.target.value)}
+                                            className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-normal normal-case outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
+                                        />
+                                    </label>
+                                </div>
+                                <p className="mt-3 text-sm text-muted-foreground">Motivo: {change.rationale}</p>
+                            </div>
+                        ))}
                     </div>
 
                     <div className="grid gap-4 lg:grid-cols-2">
                         <div className="rounded-md border p-4">
                             <h3 className="font-semibold">Mensagem para LinkedIn</h3>
-                            <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">{analysis.linkedinMessage}</p>
+                            <textarea
+                                rows={6}
+                                value={linkedinMessage}
+                                onChange={(event) => setLinkedinMessage(event.target.value)}
+                                className="mt-3 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
+                            />
                         </div>
                         <div className="rounded-md border p-4">
-                            <h3 className="font-semibold">Email: {analysis.emailSubject}</h3>
-                            <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">{analysis.emailMessage}</p>
+                            <h3 className="font-semibold">Email</h3>
+                            <input
+                                value={emailSubject}
+                                onChange={(event) => setEmailSubject(event.target.value)}
+                                className="mt-3 h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
+                                aria-label="Assunto do email"
+                            />
+                            <textarea
+                                rows={5}
+                                value={emailMessage}
+                                onChange={(event) => setEmailMessage(event.target.value)}
+                                className="mt-3 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
+                                aria-label="Mensagem do email"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="rounded-md border border-primary/30 bg-primary/5 p-5">
+                        <h3 className="font-semibold">Gerar currículo adaptado</h3>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            Aprove as alterações acima para baixar uma cópia DOCX sem substituir o currículo-base.
+                        </p>
+                        <div className="mt-4 flex flex-wrap items-center gap-4">
+                            <Button type="button" onClick={handleDownload} disabled={isDownloading}>
+                                {isDownloading ? "Gerando DOCX..." : "Aprovar e baixar DOCX"}
+                            </Button>
+                            {downloadMessage && <p className="text-sm text-muted-foreground" role="status">{downloadMessage}</p>}
                         </div>
                     </div>
 

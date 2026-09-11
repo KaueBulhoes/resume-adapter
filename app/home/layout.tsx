@@ -14,7 +14,7 @@ export default function ProtectedLayout({
     <main className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between px-5">
-          <Brand href="/protected" />
+          <Brand href="/home" />
           {!hasEnvVars ? (
             <EnvVarWarning />
           ) : (
@@ -32,7 +32,7 @@ export default function ProtectedLayout({
       <footer className="border-t">
         <div className="mx-auto flex w-full max-w-5xl flex-col items-start justify-between gap-4 px-5 py-10 sm:flex-row sm:items-center">
           <div className="space-y-1">
-            <Brand href="/protected" />
+            <Brand href="/home" />
             <p className="text-sm text-muted-foreground">
               Adapte seu currículo para cada vaga, sem inventar nada.
             </p>

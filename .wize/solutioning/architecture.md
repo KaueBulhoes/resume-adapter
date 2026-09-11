@@ -271,6 +271,7 @@ See `.wize/solutioning/adrs/`.
 
 - ADR-0001 — Multiple base resumes per user (amends single-resume assumption).
 - ADR-0002 — Application status lifecycle and job portal URL.
+- ADR-0003 — Auth routing, root redirect, and session storage model.
 
 ## Project Structure & Boundaries
 

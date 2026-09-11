@@ -47,13 +47,25 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims;
 
-  if (
-    request.nextUrl.pathname !== "/" &&
-    !user &&
-    !request.nextUrl.pathname.startsWith("/login") &&
-    !request.nextUrl.pathname.startsWith("/auth")
-  ) {
-    // no user, potentially respond by redirecting the user to the login page
+  const { pathname } = request.nextUrl;
+  const isAuthRoute = pathname.startsWith("/auth");
+
+  // Root is the entry point: send authenticated users to /home, others to login.
+  if (pathname === "/") {
+    const url = request.nextUrl.clone();
+    url.pathname = user ? "/home" : "/auth/login";
+    return NextResponse.redirect(url);
+  }
+
+  // Authenticated users shouldn't sit on auth screens; bounce them to /home.
+  if (user && isAuthRoute) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/home";
+    return NextResponse.redirect(url);
+  }
+
+  // Everything else that isn't an auth screen requires a session.
+  if (!user && !isAuthRoute) {
     const url = request.nextUrl.clone();
     url.pathname = "/auth/login";
     return NextResponse.redirect(url);

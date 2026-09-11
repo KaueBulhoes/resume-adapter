@@ -92,7 +92,7 @@ async function DashboardData() {
           </span>
         </div>
         <div className="mb-4">
-          <Link href="/protected/applications" className="text-sm font-medium underline underline-offset-4">
+          <Link href="/home/applications" className="text-sm font-medium underline underline-offset-4">
             Ver histórico completo
           </Link>
         </div>

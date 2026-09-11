@@ -163,7 +163,7 @@ export async function createApplication(formData: FormData) {
     return { error: "Não foi possível salvar as mensagens revisadas." };
   }
 
-  revalidatePath("/protected");
+  revalidatePath("/home");
   return { success: true };
 }
 
@@ -194,8 +194,8 @@ export async function updateApplicationStatus(formData: FormData) {
     return { error: "Não foi possível atualizar o status." };
   }
 
-  revalidatePath("/protected/applications");
-  revalidatePath("/protected");
+  revalidatePath("/home/applications");
+  revalidatePath("/home");
   return { success: true };
 }
 

@@ -351,7 +351,7 @@ export function ApplicationsView({ applications }: { applications: ApplicationIt
     <div className="w-full space-y-8">
       <div>
         <Button asChild variant="ghost" size="sm" className="-ml-2 text-muted-foreground">
-          <Link href="/protected">
+          <Link href="/home">
             <ArrowLeft />
             Voltar para a página principal
           </Link>
@@ -367,7 +367,7 @@ export function ApplicationsView({ applications }: { applications: ApplicationIt
           </p>
         </div>
         <Button asChild>
-          <Link href="/protected">Preparar nova candidatura</Link>
+          <Link href="/home">Preparar nova candidatura</Link>
         </Button>
       </header>
 

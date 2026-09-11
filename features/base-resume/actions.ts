@@ -79,7 +79,7 @@ export async function saveBaseResume(formData: FormData) {
     return { error: "Não foi possível registrar o currículo." };
   }
 
-  revalidatePath("/protected");
+  revalidatePath("/home");
   return { success: true };
 }
 
@@ -141,7 +141,7 @@ export async function deleteBaseResume(formData: FormData) {
     }
   }
 
-  revalidatePath("/protected");
+  revalidatePath("/home");
   return { success: true };
 }
 
@@ -182,6 +182,6 @@ export async function setDefaultBaseResume(formData: FormData) {
     return { error: "Não foi possível definir o currículo padrão." };
   }
 
-  revalidatePath("/protected");
+  revalidatePath("/home");
   return { success: true };
 }

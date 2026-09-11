@@ -1,0 +1,79 @@
+"use server";
+
+import { createClient } from "@/lib/supabase/server";
+import { analyzeWithGemini, type JobAnalysis } from "@/lib/ai/gemini";
+import { extractDocumentText } from "@/lib/documents/extract-text";
+
+export async function analyzeJobDescription(
+  jobDescription: string,
+): Promise<{ analysis: JobAnalysis } | { error: string }> {
+  const normalizedDescription = jobDescription.trim();
+
+  if (normalizedDescription.length < 80) {
+    return { error: "Cole uma descrição de vaga mais completa para analisar." };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Sua sessão expirou. Entre novamente para continuar." };
+  }
+
+  const { data: baseResume, error: resumeError } = await supabase
+    .from("base_resumes")
+    .select("storage_path, mime_type")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (resumeError || !baseResume) {
+    return { error: "Salve um currículo-base antes de analisar uma vaga." };
+  }
+
+  const { data: file, error: downloadError } = await supabase.storage
+    .from("resume-documents")
+    .download(baseResume.storage_path);
+
+  if (downloadError || !file) {
+    return { error: "Não foi possível ler o currículo-base salvo." };
+  }
+
+  try {
+    const resumeText = await extractDocumentText(
+      new Uint8Array(await file.arrayBuffer()),
+      baseResume.mime_type,
+    );
+
+    if (!resumeText) {
+      return { error: "Não foi possível extrair texto do currículo-base." };
+    }
+
+    const analysis = await analyzeWithGemini(resumeText, normalizedDescription);
+    return { analysis };
+  } catch (error) {
+    const errorCode = error instanceof Error ? error.message : "unknown_error";
+    console.error("job_analysis_failed", errorCode);
+
+    if (errorCode === "gemini_key_missing") {
+      return { error: "A chave do Gemini não está configurada no ambiente." };
+    }
+
+    if (errorCode === "gemini_invalid_json") {
+      return {
+        error:
+          "O Gemini retornou uma resposta que não pôde ser estruturada. Tente novamente.",
+      };
+    }
+
+    if (errorCode.startsWith("gemini_request_failed_")) {
+      return {
+        error:
+          "O Gemini recusou a análise. Verifique o modelo e os limites da API.",
+      };
+    }
+
+    return { error: "Não foi possível analisar a vaga. Tente novamente." };
+  }
+}

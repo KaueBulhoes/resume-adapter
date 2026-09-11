@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { ApplicationForm } from "@/components/application-form";
 import { BaseResumeUpload } from "@/components/base-resume-upload";
+import { JobAnalysisForm } from "@/components/job-analysis-form";
 import { createClient } from "@/lib/supabase/server";
 
 async function loadDashboardData() {
@@ -101,12 +101,12 @@ async function DashboardData() {
 
       <section className="rounded-lg border bg-card p-6 shadow-sm">
         <div className="mb-6">
-          <h2 className="text-xl font-semibold">Registrar uma candidatura</h2>
+          <h2 className="text-xl font-semibold">Preparar uma candidatura</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Guarde o contexto da vaga para adaptar seu currículo depois.
+            Cole a vaga primeiro. A candidatura só será salva depois da revisão.
           </p>
         </div>
-        <ApplicationForm />
+        <JobAnalysisForm />
       </section>
 
       <section className="rounded-lg border bg-card p-6 shadow-sm">

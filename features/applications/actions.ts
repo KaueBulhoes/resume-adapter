@@ -9,11 +9,15 @@ export async function createApplication(formData: FormData) {
   const company = String(formData.get("company") ?? "").trim();
   const recruiterName = String(formData.get("recruiterName") ?? "").trim();
   const recruiterEmail = String(formData.get("recruiterEmail") ?? "").trim();
-  const briefDescription = String(formData.get("briefDescription") ?? "").trim();
+  const briefDescription = String(
+    formData.get("briefDescription") ?? "",
+  ).trim();
   const submissionDate = String(formData.get("submissionDate") ?? "").trim();
 
-  if (!roleName || !company || !briefDescription || !submissionDate) {
-    return { error: "Preencha a vaga, a empresa, a descrição e a data." };
+  const notes = String(formData.get("notes") ?? "").trim();
+
+  if (!roleName || !briefDescription || !submissionDate) {
+    return { error: "Preencha a vaga, a descrição e a data." };
   }
 
   if (recruiterEmail && !/^\S+@\S+\.\S+$/.test(recruiterEmail)) {
@@ -32,11 +36,12 @@ export async function createApplication(formData: FormData) {
   const { error } = await supabase.from("applications").insert({
     user_id: user.id,
     role_name: roleName,
-    company,
+    company: company || null,
     recruiter_name: recruiterName || null,
     recruiter_email: recruiterEmail || null,
     brief_description: briefDescription,
     submission_date: submissionDate,
+    notes: notes || null,
   });
 
   if (error) {

@@ -23,13 +23,13 @@ A personal application-preparation tool that stores one reusable base resume, an
 ### In scope
 
 - **Base resume management:** Upload, replace, view metadata for, and delete one reusable PDF or DOCX base resume.
-- **Application tracking:** Create and revisit a lightweight application record containing role name, company, recruiter name or email when available, brief job description, submission date, and generated-output references.
-- **Job description analysis:** Extract relevant requirements, identify matching or adjacent experience, and flag unsupported or ambiguous requirements for user decisions.
+- **Job intake and analysis:** Accept a raw job description before creating an application record; extract role, company, recruiter contact, a concise description, requirements, and missing fields.
+- **Application tracking:** After review/download, save and revisit a lightweight application record containing extracted or user-completed role name, company, recruiter name or email when available, brief job description, submission date, notes, and generated-output references.
 - **AI adaptation:** Generate proposed resume text changes and draft a concise LinkedIn message and contextual email using Gemini API initially, with an Ollama-compatible provider abstraction.
 - **Human review:** Show proposed changes and messages in an editable review experience; require user approval or edits before export or copying.
 - **Document output:** Generate an adapted document in the source format, PDF or DOCX, preserving the source layout and visual identity as closely as possible.
 - **Message output:** Display copyable LinkedIn and email drafts; do not send them automatically.
-- **Persistence and deletion:** Store documents and application records in Supabase until the user explicitly deletes them; support deleting individual records and all stored data.
+- **Persistence and deletion:** Store the base resume and reviewed/generated outputs in Supabase; persist an application record only after the user reviews/downloads the package and confirms the final fields. Support deleting individual records and all stored data.
 
 ### Out of scope
 
@@ -38,12 +38,13 @@ A personal application-preparation tool that stores one reusable base resume, an
 - Multiple resume templates or automatic template recommendations; the MVP preserves the source format.
 - Multi-user accounts, team collaboration, recruiter workflows, or role-based administration.
 - Automatic claims about qualifications not supported by the base resume or user decisions.
+- Persisting a job or application record before the adaptation review/download step.
 - Full-text archival of every job description; the application stores only the brief description defined in the application record.
 
 ## Backbone (coarse stories)
 
 - **E01:** As a job seeker, I want to save one reusable base resume, so that I do not re-upload or rebuild my professional history for every application.
-- **E02:** As a job seeker, I want to record a target job and its minimal application details, so that I can prepare and revisit applications with their context.
+- **E02:** As a job seeker, I want to paste a target job before saving it, so that the system can extract its details and pre-fill the final application record.
 - **E03:** As a job seeker, I want the system to analyze a job description against my base resume, so that relevant and adjacent experience is surfaced quickly.
 - **E04:** As a job seeker, I want to resolve flagged gaps and review editable suggestions, so that the final materials remain truthful and sound like me.
 - **E05:** As a job seeker, I want to export the adapted resume and copy the messages, so that I can complete the external application myself.
@@ -60,9 +61,11 @@ A personal application-preparation tool that stores one reusable base resume, an
 
 ### E02 - Application tracking
 
-- **AC-E02-1:** Given a user starts an application, when they submit role name, company, brief job description, and submission date, then the system creates an application record.
-- **AC-E02-2:** Given recruiter details are unavailable, when the user saves an application, then recruiter name and email remain optional and the record can still be created.
-- **AC-E02-3:** Given an application record exists, when the user opens it, then the system displays its role, company, recruiter detail when present, brief description, submission date, and linked generated outputs.
+- **AC-E02-1:** Given an authenticated user has an active base resume, when they paste a job description, then the system analyzes it without creating an application record.
+- **AC-E02-2:** Given analysis returns job details, when the user opens the review step, then role name, company, recruiter contact, concise description, requirements, and missing fields are displayed for review.
+- **AC-E02-3:** Given company or recruiter details are unavailable, when the user reaches the save step, then those fields are editable and optional, while the user can add general notes.
+- **AC-E02-4:** Given the user has reviewed or downloaded the adapted package, when they confirms the final fields, then the system creates the application record.
+- **AC-E02-5:** Given an application record exists, when the user opens it, then the system displays its role, company, recruiter detail when present, brief description, notes, submission date, and linked generated outputs.
 
 ### E03 - Job analysis and adaptation
 

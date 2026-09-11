@@ -5,6 +5,7 @@ import { Star, Trash2 } from "lucide-react";
 
 import { BaseResumeUpload } from "@/components/base-resume-upload";
 import { JobAnalysisForm } from "@/components/job-analysis-form";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { deleteBaseResume, setDefaultBaseResume } from "@/features/base-resume/actions";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +13,7 @@ export type BaseResumeOption = {
   id: string;
   label: string;
   originalFilename: string;
+  format: "pdf" | "docx";
   isDefault: boolean;
   updatedAt: string;
 };
@@ -21,6 +23,7 @@ export function ResumeWorkspace({ resumes }: { resumes: BaseResumeOption[] }) {
   const [selectedId, setSelectedId] = useState<string | undefined>(defaultId);
   const [pending, startTransition] = useTransition();
   const [actionError, setActionError] = useState<string | null>(null);
+  const [resumeToDelete, setResumeToDelete] = useState<BaseResumeOption | null>(null);
 
   const hasResumes = resumes.length > 0;
   const selected = resumes.find((resume) => resume.id === selectedId) ?? resumes[0];
@@ -35,18 +38,22 @@ export function ResumeWorkspace({ resumes }: { resumes: BaseResumeOption[] }) {
     });
   }
 
-  function handleDelete(id: string) {
+  function confirmDelete() {
+    const resume = resumeToDelete;
+    setResumeToDelete(null);
+    if (!resume) return;
+
     setActionError(null);
     const formData = new FormData();
-    formData.set("resumeId", id);
+    formData.set("resumeId", resume.id);
     startTransition(async () => {
       const result = await deleteBaseResume(formData);
       if (result?.error) {
         setActionError(result.error);
         return;
       }
-      if (selectedId === id) {
-        setSelectedId(resumes.find((resume) => resume.id !== id)?.id);
+      if (selectedId === resume.id) {
+        setSelectedId(resumes.find((item) => item.id !== resume.id)?.id);
       }
     });
   }
@@ -91,6 +98,9 @@ export function ResumeWorkspace({ resumes }: { resumes: BaseResumeOption[] }) {
                   <span>
                     <span className="flex items-center gap-2 font-medium">
                       {resume.label}
+                      <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium uppercase">
+                        {resume.format}
+                      </span>
                       {resume.isDefault && (
                         <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium">
                           Padrão
@@ -117,7 +127,7 @@ export function ResumeWorkspace({ resumes }: { resumes: BaseResumeOption[] }) {
                   )}
                   <button
                     type="button"
-                    onClick={() => handleDelete(resume.id)}
+                    onClick={() => setResumeToDelete(resume)}
                     disabled={pending}
                     title="Remover currículo"
                     className="rounded-md p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
@@ -152,8 +162,24 @@ export function ResumeWorkspace({ resumes }: { resumes: BaseResumeOption[] }) {
               : "Salve um currículo-base para começar."}
           </p>
         </div>
-        <JobAnalysisForm baseResumeId={selectedId} />
+        <JobAnalysisForm baseResumeId={selectedId} selectedFormat={selected?.format} />
       </section>
+
+      <ConfirmDialog
+        open={resumeToDelete !== null}
+        title="Remover currículo-base"
+        description={
+          <p>
+            Tem certeza de que deseja remover{" "}
+            <strong>{resumeToDelete?.label}</strong>? O arquivo será apagado e esta ação não
+            pode ser desfeita.
+          </p>
+        }
+        confirmLabel="Remover"
+        cancelLabel="Cancelar"
+        onCancel={() => setResumeToDelete(null)}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

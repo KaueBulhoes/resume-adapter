@@ -199,3 +199,62 @@ export async function updateApplicationStatus(formData: FormData) {
   return { success: true };
 }
 
+export async function deleteApplication(formData: FormData) {
+  const applicationId = String(formData.get("applicationId") ?? "").trim();
+
+  if (!applicationId) {
+    return { error: "Candidatura inválida." };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Sua sessão expirou. Entre novamente para continuar." };
+  }
+
+  // Ownership check before touching anything.
+  const { data: application } = await supabase
+    .from("applications")
+    .select("id")
+    .eq("id", applicationId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!application) {
+    return { error: "Candidatura não encontrada." };
+  }
+
+  // Collect generated files to remove from storage (cascade deletes DB rows only).
+  const { data: outputs } = await supabase
+    .from("generated_outputs")
+    .select("storage_path")
+    .eq("application_id", applicationId)
+    .eq("user_id", user.id);
+
+  const storagePaths = (outputs ?? [])
+    .map((output) => output.storage_path)
+    .filter((path): path is string => Boolean(path));
+
+  if (storagePaths.length > 0) {
+    await supabase.storage.from("resume-documents").remove(storagePaths);
+  }
+
+  // Deleting the application cascades to adaptations and generated_outputs.
+  const { error: deleteError } = await supabase
+    .from("applications")
+    .delete()
+    .eq("id", applicationId)
+    .eq("user_id", user.id);
+
+  if (deleteError) {
+    return { error: "Não foi possível excluir a candidatura." };
+  }
+
+  revalidatePath("/home/applications");
+  revalidatePath("/home");
+  return { success: true };
+}
+

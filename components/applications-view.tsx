@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { ArrowLeft, ChevronDown, ExternalLink, LayoutList, Table2 } from "lucide-react";
+import { ArrowLeft, ChevronDown, ExternalLink, LayoutList, Table2, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { updateApplicationStatus } from "@/features/applications/actions";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { deleteApplication, updateApplicationStatus } from "@/features/applications/actions";
 import { isStale as isStalePure } from "@/lib/applications/status";
 import { cn } from "@/lib/utils";
 
@@ -137,10 +138,12 @@ function ResumeCell({ url }: { url: string | null }) {
 function AccordionCard({
   application,
   onStatusChange,
+  onDelete,
   pending,
 }: {
   application: ApplicationItem;
   onStatusChange: (id: string, status: ApplicationStatus) => void;
+  onDelete: (application: ApplicationItem) => void;
   pending: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -175,6 +178,18 @@ function AccordionCard({
           )}
         />
       </button>
+
+      <div className="flex justify-end border-t px-5 py-2">
+        <button
+          type="button"
+          onClick={() => onDelete(application)}
+          disabled={pending}
+          className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+        >
+          <Trash2 className="size-3.5" />
+          Excluir candidatura
+        </button>
+      </div>
 
       {/* grid-rows trick: animates height smoothly, no layout jump */}
       <div
@@ -236,10 +251,12 @@ function AccordionCard({
 function AccordionView({
   applications,
   onStatusChange,
+  onDelete,
   pending,
 }: {
   applications: ApplicationItem[];
   onStatusChange: (id: string, status: ApplicationStatus) => void;
+  onDelete: (application: ApplicationItem) => void;
   pending: boolean;
 }) {
   return (
@@ -249,6 +266,7 @@ function AccordionView({
           key={application.id}
           application={application}
           onStatusChange={onStatusChange}
+          onDelete={onDelete}
           pending={pending}
         />
       ))}
@@ -259,10 +277,12 @@ function AccordionView({
 function TableView({
   applications,
   onStatusChange,
+  onDelete,
   pending,
 }: {
   applications: ApplicationItem[];
   onStatusChange: (id: string, status: ApplicationStatus) => void;
+  onDelete: (application: ApplicationItem) => void;
   pending: boolean;
 }) {
   return (
@@ -277,6 +297,7 @@ function TableView({
             <th className="px-4 py-3 font-medium">Data de envio</th>
             <th className="px-4 py-3 font-medium">Portal</th>
             <th className="px-4 py-3 font-medium">Currículo</th>
+            <th className="px-4 py-3 font-medium sr-only">Ações</th>
           </tr>
         </thead>
         <tbody>
@@ -313,6 +334,18 @@ function TableView({
                 <td className="px-4 py-3">
                   <ResumeCell url={application.resumeUrl} />
                 </td>
+                <td className="px-4 py-3 text-right">
+                  <button
+                    type="button"
+                    onClick={() => onDelete(application)}
+                    disabled={pending}
+                    title="Excluir candidatura"
+                    aria-label="Excluir candidatura"
+                    className="rounded-md p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+                  >
+                    <Trash2 className="size-4" />
+                  </button>
+                </td>
               </tr>
             );
           })}
@@ -327,6 +360,7 @@ export function ApplicationsView({ applications }: { applications: ApplicationIt
   const [items, setItems] = useState(applications);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [toDelete, setToDelete] = useState<ApplicationItem | null>(null);
 
   function handleStatusChange(id: string, status: ApplicationStatus) {
     setError(null);
@@ -340,6 +374,26 @@ export function ApplicationsView({ applications }: { applications: ApplicationIt
     formData.set("status", status);
     startTransition(async () => {
       const result = await updateApplicationStatus(formData);
+      if (result?.error) {
+        setError(result.error);
+        setItems(previous);
+      }
+    });
+  }
+
+  function confirmDelete() {
+    const application = toDelete;
+    setToDelete(null);
+    if (!application) return;
+
+    setError(null);
+    const previous = items;
+    // Optimistic removal.
+    setItems((current) => current.filter((item) => item.id !== application.id));
+    const formData = new FormData();
+    formData.set("applicationId", application.id);
+    startTransition(async () => {
+      const result = await deleteApplication(formData);
       if (result?.error) {
         setError(result.error);
         setItems(previous);
@@ -392,7 +446,7 @@ export function ApplicationsView({ applications }: { applications: ApplicationIt
               )}
             >
               <LayoutList className="size-4" />
-              Accordion
+              Cards
             </button>
             <button
               type="button"
@@ -414,12 +468,14 @@ export function ApplicationsView({ applications }: { applications: ApplicationIt
             <AccordionView
               applications={items}
               onStatusChange={handleStatusChange}
+              onDelete={setToDelete}
               pending={pending}
             />
           ) : (
             <TableView
               applications={items}
               onStatusChange={handleStatusChange}
+              onDelete={setToDelete}
               pending={pending}
             />
           )}
@@ -429,6 +485,22 @@ export function ApplicationsView({ applications }: { applications: ApplicationIt
           Nenhuma candidatura salva ainda.
         </div>
       )}
+
+      <ConfirmDialog
+        open={toDelete !== null}
+        title="Excluir candidatura"
+        description={
+          <p>
+            Tem certeza de que deseja excluir a candidatura para{" "}
+            <strong>{toDelete?.roleName}</strong>? O currículo gerado e as mensagens serão
+            removidos. Esta ação não pode ser desfeita.
+          </p>
+        }
+        confirmLabel="Excluir"
+        cancelLabel="Cancelar"
+        onCancel={() => setToDelete(null)}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

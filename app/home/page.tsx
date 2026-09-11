@@ -18,7 +18,7 @@ async function loadDashboardData() {
   const [{ data: baseResumes }, { count: applicationCount }, { data: applications }] = await Promise.all([
     supabase
       .from("base_resumes")
-      .select("id, label, original_filename, is_default, updated_at")
+      .select("id, label, original_filename, mime_type, is_default, updated_at")
       .eq("user_id", user.id)
       .order("is_default", { ascending: false })
       .order("created_at", { ascending: false }),
@@ -63,6 +63,7 @@ async function DashboardData() {
     id: resume.id,
     label: resume.label,
     originalFilename: resume.original_filename,
+    format: resume.mime_type === "application/pdf" ? "pdf" : "docx",
     isDefault: resume.is_default,
     updatedAt: resume.updated_at,
   }));

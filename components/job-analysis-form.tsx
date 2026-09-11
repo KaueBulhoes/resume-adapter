@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ApplicationForm, type ApplicationReviewData } from "@/components/application-form";
 import { CopyTextButton } from "@/components/copy-text-button";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { analyzeJobDescription } from "@/features/adaptation/actions";
 import { generateAdaptedDocx, type ApprovedResumeChange } from "@/features/export/actions";
 import type { JobAnalysis } from "@/lib/ai/gemini";
@@ -22,7 +23,13 @@ const categoryLabels = {
     skills: "Competências",
 } as const;
 
-export function JobAnalysisForm({ baseResumeId }: { baseResumeId?: string }) {
+export function JobAnalysisForm({
+    baseResumeId,
+    selectedFormat,
+}: {
+    baseResumeId?: string;
+    selectedFormat?: "pdf" | "docx";
+}) {
     const [jobDescription, setJobDescription] = useState("");
     const [analysis, setAnalysis] = useState<JobAnalysis | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -35,6 +42,7 @@ export function JobAnalysisForm({ baseResumeId }: { baseResumeId?: string }) {
     const [downloadMessage, setDownloadMessage] = useState<string | null>(null);
     const [hasDownloaded, setHasDownloaded] = useState(false);
     const [resumeStoragePath, setResumeStoragePath] = useState("");
+    const [showPdfWarning, setShowPdfWarning] = useState(false);
 
     function resetFlow() {
         setJobDescription("");
@@ -49,7 +57,16 @@ export function JobAnalysisForm({ baseResumeId }: { baseResumeId?: string }) {
         setError(null);
     }
 
-    async function handleAnalyze() {
+    function handleAnalyze() {
+        // Warn once if the selected base resume is a PDF, then let the user proceed.
+        if (selectedFormat === "pdf") {
+            setShowPdfWarning(true);
+            return;
+        }
+        void runAnalyze();
+    }
+
+    async function runAnalyze() {
         setIsAnalyzing(true);
         setError(null);
         setAnalysis(null);
@@ -119,6 +136,7 @@ export function JobAnalysisForm({ baseResumeId }: { baseResumeId?: string }) {
     }
 
     return (
+        <>
         <div className="space-y-6">
             <div className="space-y-2">
                 <label htmlFor="job-description" className="text-sm font-medium">
@@ -345,5 +363,25 @@ export function JobAnalysisForm({ baseResumeId }: { baseResumeId?: string }) {
                 </div>
             )}
         </div>
+
+        <ConfirmDialog
+            open={showPdfWarning}
+            title="Currículo em PDF"
+            description={
+                <p>
+                    O currículo selecionado está em <strong>PDF</strong>. Nem todo PDF é editável, então a
+                    análise e a adaptação podem sair incompletas ou mal formatadas. Para um resultado
+                    melhor, prefira um currículo em <strong>DOCX</strong>. Deseja analisar mesmo assim?
+                </p>
+            }
+            confirmLabel="Analisar mesmo assim"
+            cancelLabel="Cancelar"
+            onCancel={() => setShowPdfWarning(false)}
+            onConfirm={() => {
+                setShowPdfWarning(false);
+                void runAnalyze();
+            }}
+        />
+        </>
     );
 }

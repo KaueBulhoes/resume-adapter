@@ -6,6 +6,7 @@ import { ArrowLeft, ChevronDown, ExternalLink, LayoutList, Table2 } from "lucide
 
 import { Button } from "@/components/ui/button";
 import { updateApplicationStatus } from "@/features/applications/actions";
+import { isStale as isStalePure } from "@/lib/applications/status";
 import { cn } from "@/lib/utils";
 
 export type ApplicationStatus =
@@ -47,20 +48,13 @@ const STATUS_STYLES: Record<ApplicationStatus, string> = {
   expired: "bg-orange-500/10 text-orange-600 dark:text-orange-400",
 };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 function formatDate(submissionDate: string) {
   return new Date(`${submissionDate}T00:00:00`).toLocaleDateString("pt-BR");
 }
 
-function daysSince(submissionDate: string) {
-  const sent = new Date(`${submissionDate}T00:00:00`).getTime();
-  return Math.floor((Date.now() - sent) / DAY_MS);
-}
-
 function isStale(application: ApplicationItem) {
   // Automatic tag: no response/progress after 30 days while still just "sent".
-  return application.status === "sent" && daysSince(application.submissionDate) > 30;
+  return isStalePure(application.status, application.submissionDate);
 }
 
 function StatusBadge({

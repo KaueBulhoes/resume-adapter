@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { isValidStatus } from "@/lib/applications/status";
 import { createClient } from "@/lib/supabase/server";
 
 export async function createApplication(formData: FormData) {
@@ -166,19 +167,11 @@ export async function createApplication(formData: FormData) {
   return { success: true };
 }
 
-const VALID_STATUSES = new Set([
-  "sent",
-  "rejected",
-  "cancelled",
-  "in_stages",
-  "expired",
-]);
-
 export async function updateApplicationStatus(formData: FormData) {
   const applicationId = String(formData.get("applicationId") ?? "").trim();
   const status = String(formData.get("status") ?? "").trim();
 
-  if (!applicationId || !VALID_STATUSES.has(status)) {
+  if (!applicationId || !isValidStatus(status)) {
     return { error: "Status inválido." };
   }
 

@@ -269,6 +269,9 @@ npx create-next-app@latest resume-adapter -e with-supabase
 
 See `.wize/solutioning/adrs/`.
 
+- ADR-0001 — Multiple base resumes per user (amends single-resume assumption).
+- ADR-0002 — Application status lifecycle and job portal URL.
+
 ## Project Structure & Boundaries
 
 ### Complete Project Directory Structure

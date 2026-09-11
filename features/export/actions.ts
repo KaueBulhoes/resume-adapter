@@ -18,8 +18,80 @@ function escapeXml(value: string) {
     .replace(/'/g, "&apos;");
 }
 
-function escapeRegex(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function decodeXml(value: string) {
+  return value
+    .replace(/&#x([\da-f]+);/gi, (_, code: string) => String.fromCodePoint(parseInt(code, 16)))
+    .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+}
+
+function replaceTextAcrossRuns(xml: string, currentText: string, approvedText: string) {
+  const nodePattern = /<w:t([^>]*)>([\s\S]*?)<\/w:t>/g;
+  const nodes: Array<{
+    fullStart: number;
+    fullEnd: number;
+    openTag: string;
+    closeTag: string;
+    text: string;
+    textStart: number;
+    textEnd: number;
+  }> = [];
+  let match: RegExpExecArray | null;
+  let plainText = "";
+
+  while ((match = nodePattern.exec(xml)) !== null) {
+    const text = decodeXml(match[2]);
+    const textStart = plainText.length;
+    plainText += text;
+    nodes.push({
+      fullStart: match.index,
+      fullEnd: match.index + match[0].length,
+      openTag: `<w:t${match[1]}>`,
+      closeTag: "</w:t>",
+      text,
+      textStart,
+      textEnd: plainText.length,
+    });
+  }
+
+  const start = plainText.indexOf(currentText);
+  if (start < 0) {
+    return { xml, replaced: false };
+  }
+
+  const end = start + currentText.length;
+  const firstNodeIndex = nodes.findIndex((node) => start >= node.textStart && start < node.textEnd);
+  const lastNodeIndex = nodes.findIndex((node) => end > node.textStart && end <= node.textEnd);
+
+  if (firstNodeIndex < 0 || lastNodeIndex < firstNodeIndex) {
+    return { xml, replaced: false };
+  }
+
+  const replacements = new Map<number, string>();
+  for (let index = firstNodeIndex; index <= lastNodeIndex; index += 1) {
+    const node = nodes[index];
+    const prefix = index === firstNodeIndex ? node.text.slice(0, start - node.textStart) : "";
+    const suffix = index === lastNodeIndex ? node.text.slice(end - node.textStart) : "";
+    const replacementText = index === firstNodeIndex
+      ? `${prefix}${approvedText}${suffix}`
+      : suffix;
+    replacements.set(index, `${node.openTag}${escapeXml(replacementText)}${node.closeTag}`);
+  }
+
+  let result = "";
+  let cursor = 0;
+  nodes.forEach((node, index) => {
+    result += xml.slice(cursor, node.fullStart);
+    result += replacements.get(index) ?? xml.slice(node.fullStart, node.fullEnd);
+    cursor = node.fullEnd;
+  });
+  result += xml.slice(cursor);
+
+  return { xml: result, replaced: true };
 }
 
 export async function generateAdaptedDocx(
@@ -71,14 +143,15 @@ export async function generateAdaptedDocx(
   let replacedCount = 0;
 
   for (const change of validChanges) {
-    const currentText = escapeXml(change.currentText.trim());
-    const approvedText = escapeXml(change.approvedText.trim());
-    const pattern = new RegExp(`(<w:t[^>]*>)${escapeRegex(currentText)}(</w:t>)`);
-    const nextXml = documentXml.replace(pattern, `$1${approvedText}$2`);
+    const replacement = replaceTextAcrossRuns(
+      documentXml,
+      change.currentText.trim(),
+      change.approvedText.trim(),
+    );
 
-    if (nextXml !== documentXml) {
+    if (replacement.replaced) {
       replacedCount += 1;
-      documentXml = nextXml;
+      documentXml = replacement.xml;
     }
   }
 

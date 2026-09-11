@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { ApplicationForm, type ApplicationReviewData } from "@/components/application-form";
+import { CopyTextButton } from "@/components/copy-text-button";
 import { Button } from "@/components/ui/button";
 import { analyzeJobDescription } from "@/features/adaptation/actions";
 import { generateAdaptedDocx, type ApprovedResumeChange } from "@/features/export/actions";
@@ -190,7 +191,13 @@ export function JobAnalysisForm() {
                                         <p className="min-h-24 rounded-md bg-muted p-3 text-sm">{change.currentText || "Trecho não identificado pelo agente."}</p>
                                     </div>
                                     <label className="text-xs font-medium uppercase text-muted-foreground">
-                                        Texto aprovado
+                                        <span className="flex items-center justify-between gap-3">
+                                            Texto aprovado
+                                            <CopyTextButton
+                                                text={approvedChanges[index]?.approvedText ?? change.suggestedText}
+                                                label="Copiar texto aprovado"
+                                            />
+                                        </span>
                                         <textarea
                                             rows={5}
                                             value={approvedChanges[index]?.approvedText ?? change.suggestedText}
@@ -206,7 +213,10 @@ export function JobAnalysisForm() {
 
                     <div className="grid gap-4 lg:grid-cols-2">
                         <div className="rounded-md border p-4">
-                            <h3 className="font-semibold">Mensagem para LinkedIn</h3>
+                            <div className="flex items-center justify-between gap-3">
+                                <h3 className="font-semibold">Mensagem para LinkedIn</h3>
+                                <CopyTextButton text={linkedinMessage} label="Copiar mensagem do LinkedIn" />
+                            </div>
                             <textarea
                                 rows={6}
                                 value={linkedinMessage}
@@ -215,13 +225,22 @@ export function JobAnalysisForm() {
                             />
                         </div>
                         <div className="rounded-md border p-4">
-                            <h3 className="font-semibold">Email</h3>
+                            <div className="flex items-center justify-between gap-3">
+                                <h3 className="font-semibold">Email</h3>
+                                <CopyTextButton
+                                    text={`${emailSubject}\n\n${emailMessage}`}
+                                    label="Copiar email completo"
+                                />
+                            </div>
                             <input
                                 value={emailSubject}
                                 onChange={(event) => setEmailSubject(event.target.value)}
                                 className="mt-3 h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
                                 aria-label="Assunto do email"
                             />
+                            <div className="mt-3 flex justify-end">
+                                <CopyTextButton text={emailSubject} label="Copiar assunto do email" />
+                            </div>
                             <textarea
                                 rows={5}
                                 value={emailMessage}

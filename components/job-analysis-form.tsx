@@ -267,19 +267,20 @@ export function JobAnalysisForm({
                                         <p className="min-h-24 rounded-md bg-muted p-3 text-sm">{change.currentText || "Trecho não identificado pelo agente."}</p>
                                     </div>
                                     <label className="text-xs font-medium uppercase text-muted-foreground">
-                                        <span className="flex items-center justify-between gap-3">
-                                            Texto aprovado
-                                            <CopyTextButton
+                                        <span className="block">Texto aprovado</span>
+                                        <span className="relative mt-2 block normal-case">
+                                            <textarea
+                                                rows={5}
+                                                value={approvedChanges[index]?.approvedText ?? change.suggestedText}
+                                                onChange={(event) => updateApprovedText(index, event.target.value)}
+                                                className="w-full resize-none rounded-md border border-input bg-background pl-3 pr-10 py-2 text-sm font-normal outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
+                                            />
+                                            <CopyIconButton
                                                 text={approvedChanges[index]?.approvedText ?? change.suggestedText}
                                                 label="Copiar texto aprovado"
+                                                className="absolute right-1.5 top-1.5"
                                             />
                                         </span>
-                                        <textarea
-                                            rows={5}
-                                            value={approvedChanges[index]?.approvedText ?? change.suggestedText}
-                                            onChange={(event) => updateApprovedText(index, event.target.value)}
-                                            className="mt-2 w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm font-normal normal-case outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
-                                        />
                                     </label>
                                 </div>
                                 <p className="mt-3 text-sm text-muted-foreground">Motivo: {change.rationale}</p>
@@ -289,16 +290,20 @@ export function JobAnalysisForm({
 
                     <div className="grid gap-4 lg:grid-cols-2">
                         <div className="rounded-md border p-4">
-                            <div className="flex items-center justify-between gap-3">
-                                <h3 className="font-semibold">Mensagem para LinkedIn</h3>
-                                <CopyTextButton text={linkedinMessage} label="Copiar mensagem do LinkedIn" />
+                            <h3 className="font-semibold">Mensagem para LinkedIn</h3>
+                            <div className="relative mt-3">
+                                <textarea
+                                    rows={6}
+                                    value={linkedinMessage}
+                                    onChange={(event) => setLinkedinMessage(event.target.value)}
+                                    className="w-full resize-none rounded-md border border-input bg-background pl-3 pr-10 py-2 text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
+                                />
+                                <CopyIconButton
+                                    text={linkedinMessage}
+                                    label="Copiar mensagem do LinkedIn"
+                                    className="absolute right-1.5 top-1.5"
+                                />
                             </div>
-                            <textarea
-                                rows={6}
-                                value={linkedinMessage}
-                                onChange={(event) => setLinkedinMessage(event.target.value)}
-                                className="mt-3 w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
-                            />
                         </div>
                         <div className="rounded-md border p-4">
                             <div className="flex items-center justify-between gap-3">
@@ -308,8 +313,8 @@ export function JobAnalysisForm({
                                     label="Copiar email completo"
                                 />
                             </div>
-                            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                                <label className="group relative block">
+                            <div className="mt-3 space-y-3">
+                                <label className="relative block">
                                     <span className="text-xs font-medium text-muted-foreground">Assunto</span>
                                     <input
                                         value={emailSubject}
@@ -323,7 +328,7 @@ export function JobAnalysisForm({
                                         className="absolute bottom-1.5 right-1.5"
                                     />
                                 </label>
-                                <label className="group relative block">
+                                <label className="relative block">
                                     <span className="text-xs font-medium text-muted-foreground">Mensagem</span>
                                     <textarea
                                         rows={5}

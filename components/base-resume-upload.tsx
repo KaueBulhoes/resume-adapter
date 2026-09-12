@@ -55,24 +55,24 @@ export function BaseResumeUpload({
                         PDF ou DOCX, com no máximo 10 MB. Você pode manter mais de um (ex.: Português e Inglês).
                     </p>
                 </div>
-                <label className="grid gap-2 text-sm font-medium">
-                    Nome do currículo
-                    <input
-                        name="label"
-                        required
-                        maxLength={60}
-                        placeholder="Ex.: Português, Inglês, Foco em dados"
-                        className="h-10 rounded-md border border-input bg-background px-3 font-normal outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                    />
-                </label>
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                    <label className="grid flex-1 gap-2 text-sm font-medium">
+                        Nome do currículo
+                        <input
+                            name="label"
+                            required
+                            maxLength={60}
+                            placeholder="Ex.: Português, Inglês, Foco em dados"
+                            className="h-10 rounded-md border border-input bg-background px-3 font-normal outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                        />
+                    </label>
                     <input
                         id="resume"
                         name="resume"
                         type="file"
                         accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx"
                         required
-                        className="block w-full rounded-md border border-input bg-background px-3 py-2 text-sm file:mr-4 file:border-0 file:bg-transparent file:text-sm file:font-medium"
+                        className="block h-10 flex-1 rounded-md border border-input bg-background text-sm text-muted-foreground file:mr-3 file:h-10 file:cursor-pointer file:border-0 file:bg-primary file:px-4 file:text-sm file:font-medium file:text-primary-foreground hover:file:bg-primary/90"
                     />
                     <Button type="submit" disabled={isSaving}>
                         {isSaving ? "Salvando..." : "Salvar currículo"}

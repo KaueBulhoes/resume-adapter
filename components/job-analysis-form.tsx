@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { ApplicationForm, type ApplicationReviewData } from "@/components/application-form";
 import { CopyTextButton } from "@/components/copy-text-button";
+import { CopyIconButton } from "@/components/copy-icon-button";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { analyzeJobDescription } from "@/features/adaptation/actions";
@@ -307,22 +308,37 @@ export function JobAnalysisForm({
                                     label="Copiar email completo"
                                 />
                             </div>
-                            <input
-                                value={emailSubject}
-                                onChange={(event) => setEmailSubject(event.target.value)}
-                                className="mt-3 h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
-                                aria-label="Assunto do email"
-                            />
-                            <div className="mt-3 flex justify-end">
-                                <CopyTextButton text={emailSubject} label="Copiar assunto do email" />
+                            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                                <label className="group relative block">
+                                    <span className="text-xs font-medium text-muted-foreground">Assunto</span>
+                                    <input
+                                        value={emailSubject}
+                                        onChange={(event) => setEmailSubject(event.target.value)}
+                                        className="mt-1 h-10 w-full rounded-md border border-input bg-background pl-3 pr-10 text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
+                                        aria-label="Assunto do email"
+                                    />
+                                    <CopyIconButton
+                                        text={emailSubject}
+                                        label="Copiar assunto do email"
+                                        className="absolute bottom-1.5 right-1.5"
+                                    />
+                                </label>
+                                <label className="group relative block">
+                                    <span className="text-xs font-medium text-muted-foreground">Mensagem</span>
+                                    <textarea
+                                        rows={5}
+                                        value={emailMessage}
+                                        onChange={(event) => setEmailMessage(event.target.value)}
+                                        className="mt-1 w-full resize-none rounded-md border border-input bg-background pl-3 pr-10 py-2 text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
+                                        aria-label="Mensagem do email"
+                                    />
+                                    <CopyIconButton
+                                        text={emailMessage}
+                                        label="Copiar mensagem do email"
+                                        className="absolute right-1.5 top-7"
+                                    />
+                                </label>
                             </div>
-                            <textarea
-                                rows={5}
-                                value={emailMessage}
-                                onChange={(event) => setEmailMessage(event.target.value)}
-                                className="mt-3 w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
-                                aria-label="Mensagem do email"
-                            />
                         </div>
                     </div>
 

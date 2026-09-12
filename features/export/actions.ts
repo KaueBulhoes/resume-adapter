@@ -128,6 +128,167 @@ export async function generateAdaptedDocx(
   changes: ApprovedResumeChange[],
   baseResumeId?: string,
 ): Promise<{ fileBase64: string; filename: string; storagePath: string; replacedCount: number } | { error: string }> {
+  const built = await buildAdaptedDocx(changes, baseResumeId);
+  if ("error" in built) {
+    return built;
+  }
+
+  const output = built.docxBytes.toString("base64");
+  const storagePath = `${built.userId}/generated/${crypto.randomUUID()}.docx`;
+  const supabase = built.supabase;
+  const { error: outputUploadError } = await supabase.storage
+    .from("resume-documents")
+    .upload(storagePath, built.docxBytes, {
+      contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      upsert: false,
+    });
+
+  if (outputUploadError) {
+    return { error: "Não foi possível armazenar o currículo adaptado." };
+  }
+
+  return {
+    fileBase64: output,
+    filename: `${built.originalName} - adaptado.docx`,
+    storagePath,
+    replacedCount: built.replacedCount,
+  };
+}
+
+/**
+ * Produce a PDF from the adapted resume by converting the adapted DOCX with
+ * CloudConvert (high-fidelity, LibreOffice/Office engine). See ADR-0004: this
+ * sends resume content to a third party — an accepted trade-off for personal
+ * use, to be revisited if the product scales. Vercel-serverless-safe (HTTP only).
+ */
+export async function generateAdaptedPdf(
+  changes: ApprovedResumeChange[],
+  baseResumeId?: string,
+): Promise<{ fileBase64: string; filename: string; storagePath: string; replacedCount: number } | { error: string }> {
+  const apiKey = process.env.CLOUDCONVERT_API_KEY;
+  if (!apiKey) {
+    return { error: "A geração de PDF não está configurada neste ambiente (CLOUDCONVERT_API_KEY ausente)." };
+  }
+
+  const built = await buildAdaptedDocx(changes, baseResumeId);
+  if ("error" in built) {
+    return built;
+  }
+
+  let pdfBytes: Uint8Array;
+  try {
+    pdfBytes = await convertDocxToPdf(built.docxBytes, `${built.originalName}.docx`, apiKey);
+  } catch (error) {
+    console.error("cloudconvert_failed", error instanceof Error ? error.message : "unknown");
+    return { error: "Não foi possível converter o currículo para PDF. Baixe em DOCX ou tente novamente." };
+  }
+
+  const output = Buffer.from(pdfBytes).toString("base64");
+  const storagePath = `${built.userId}/generated/${crypto.randomUUID()}.pdf`;
+  const { error: outputUploadError } = await built.supabase.storage
+    .from("resume-documents")
+    .upload(storagePath, pdfBytes, {
+      contentType: "application/pdf",
+      upsert: false,
+    });
+
+  if (outputUploadError) {
+    return { error: "Não foi possível armazenar o PDF adaptado." };
+  }
+
+  return {
+    fileBase64: output,
+    filename: `${built.originalName} - adaptado.pdf`,
+    storagePath,
+    replacedCount: built.replacedCount,
+  };
+}
+
+async function convertDocxToPdf(
+  docxBytes: Buffer,
+  filename: string,
+  apiKey: string,
+): Promise<Uint8Array> {
+  const CloudConvert = (await import("cloudconvert")).default;
+  const cloudConvert = new CloudConvert(apiKey);
+
+  let job = await cloudConvert.jobs.create({
+    tasks: {
+      "import-docx": { operation: "import/upload" },
+      "convert-pdf": {
+        operation: "convert",
+        input: "import-docx",
+        input_format: "docx",
+        output_format: "pdf",
+      },
+      "export-pdf": { operation: "export/url", input: "convert-pdf" },
+    },
+  });
+
+  const uploadTask = job.tasks.find((task) => task.name === "import-docx");
+  if (!uploadTask) {
+    throw new Error("upload_task_missing");
+  }
+  await cloudConvert.tasks.upload(uploadTask, docxBytes, filename);
+
+  job = await cloudConvert.jobs.wait(job.id);
+
+  const exportTask = job.tasks.find(
+    (task) => task.name === "export-pdf" && task.status === "finished",
+  );
+  const fileUrl = exportTask?.result?.files?.[0]?.url;
+  if (!fileUrl) {
+    throw new Error("export_url_missing");
+  }
+
+  const response = await fetch(fileUrl);
+  if (!response.ok) {
+    throw new Error(`download_failed_${response.status}`);
+  }
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+/**
+ * Remaining CloudConvert conversion credits (source of truth for the "PDFs left
+ * today" counter). Free tier resets to 10/day; `credits` is the live balance.
+ * Returns `null` when PDF isn't configured so the UI can hide the counter.
+ */
+export async function getPdfConversionCredits(): Promise<{ credits: number } | { credits: null }> {
+  const apiKey = process.env.CLOUDCONVERT_API_KEY;
+  if (!apiKey) {
+    return { credits: null };
+  }
+
+  try {
+    const response = await fetch("https://api.cloudconvert.com/v2/users/me", {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      cache: "no-store",
+    });
+    if (!response.ok) {
+      return { credits: null };
+    }
+    const payload = (await response.json()) as { data?: { credits?: number } };
+    const credits = payload.data?.credits;
+    return typeof credits === "number" ? { credits } : { credits: null };
+  } catch {
+    return { credits: null };
+  }
+}
+
+type BuiltDocx =
+  | { error: string }
+  | {
+      supabase: Awaited<ReturnType<typeof createClient>>;
+      userId: string;
+      docxBytes: Buffer;
+      originalName: string;
+      replacedCount: number;
+    };
+
+async function buildAdaptedDocx(
+  changes: ApprovedResumeChange[],
+  baseResumeId?: string,
+): Promise<BuiltDocx> {
   const validChanges = changes.filter(
     (change) =>
       change.currentText.trim() &&
@@ -193,24 +354,14 @@ export async function generateAdaptedDocx(
   }
 
   zip.file("word/document.xml", documentXml);
-  const output = await zip.generateAsync({ type: "base64" });
+  const docxBytes = await zip.generateAsync({ type: "nodebuffer" });
   const originalName = baseResume.original_filename.replace(/\.docx$/i, "");
-  const storagePath = `${user.id}/generated/${crypto.randomUUID()}.docx`;
-  const { error: outputUploadError } = await supabase.storage
-    .from("resume-documents")
-    .upload(storagePath, Uint8Array.from(atob(output), (character) => character.charCodeAt(0)), {
-      contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      upsert: false,
-    });
-
-  if (outputUploadError) {
-    return { error: "Não foi possível armazenar o currículo adaptado." };
-  }
 
   return {
-    fileBase64: output,
-    filename: `${originalName} - adaptado.docx`,
-    storagePath,
+    supabase,
+    userId: user.id,
+    docxBytes,
+    originalName,
     replacedCount,
   };
 }

@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ApplicationForm, type ApplicationReviewData } from "@/components/application-form";
 import { CopyTextButton } from "@/components/copy-text-button";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { analyzeJobDescription } from "@/features/adaptation/actions";
-import { generateAdaptedDocx, type ApprovedResumeChange } from "@/features/export/actions";
+import { generateAdaptedDocx, generateAdaptedPdf, getPdfConversionCredits, type ApprovedResumeChange } from "@/features/export/actions";
 import type { JobAnalysis } from "@/lib/ai/gemini";
 
 const matchLabels = {
@@ -38,11 +38,22 @@ export function JobAnalysisForm({
     const [linkedinMessage, setLinkedinMessage] = useState("");
     const [emailMessage, setEmailMessage] = useState("");
     const [emailSubject, setEmailSubject] = useState("");
-    const [isDownloading, setIsDownloading] = useState(false);
+    const [downloadingFormat, setDownloadingFormat] = useState<"docx" | "pdf" | null>(null);
     const [downloadMessage, setDownloadMessage] = useState<string | null>(null);
     const [hasDownloaded, setHasDownloaded] = useState(false);
     const [resumeStoragePath, setResumeStoragePath] = useState("");
     const [showPdfWarning, setShowPdfWarning] = useState(false);
+    const [pdfCredits, setPdfCredits] = useState<number | null>(null);
+
+    useEffect(() => {
+        let active = true;
+        void getPdfConversionCredits().then((result) => {
+            if (active) setPdfCredits(result.credits);
+        });
+        return () => {
+            active = false;
+        };
+    }, []);
 
     function resetFlow() {
         setJobDescription("");
@@ -101,19 +112,22 @@ export function JobAnalysisForm({
         );
     }
 
-    async function handleDownload(resetAfterDownload = false) {
-        setIsDownloading(true);
+    async function handleDownload(format: "docx" | "pdf" = "docx", resetAfterDownload = false) {
+        setDownloadingFormat(format);
         setDownloadMessage(null);
 
-        const result = await generateAdaptedDocx(approvedChanges, baseResumeId);
+        const result = format === "pdf"
+            ? await generateAdaptedPdf(approvedChanges, baseResumeId)
+            : await generateAdaptedDocx(approvedChanges, baseResumeId);
         if ("error" in result) {
             setDownloadMessage(result.error);
         } else {
+            const mimeType = format === "pdf"
+                ? "application/pdf"
+                : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
             const binary = atob(result.fileBase64);
             const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
-            const url = URL.createObjectURL(new Blob([bytes], {
-                type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            }));
+            const url = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
             const link = document.createElement("a");
             link.href = url;
             link.download = result.filename;
@@ -123,16 +137,21 @@ export function JobAnalysisForm({
             URL.revokeObjectURL(url);
             setHasDownloaded(result.replacedCount > 0);
             setResumeStoragePath(result.storagePath);
+            const label = format === "pdf" ? "PDF" : "DOCX";
             setDownloadMessage(
                 result.replacedCount > 0
-                    ? "DOCX adaptado baixado. Revise o arquivo antes de enviar."
-                    : "DOCX baixado, mas nenhum trecho foi localizado exatamente no arquivo original. Revise antes de enviar.",
+                    ? `${label} adaptado baixado. Revise o arquivo antes de enviar.`
+                    : `${label} baixado, mas nenhum trecho foi localizado exatamente no arquivo original. Revise antes de enviar.`,
             );
+            // A PDF conversion consumes a CloudConvert credit; refresh the counter.
+            if (format === "pdf") {
+                void getPdfConversionCredits().then((credits) => setPdfCredits(credits.credits));
+            }
             if (resetAfterDownload && result.replacedCount > 0) {
                 window.setTimeout(resetFlow, 0);
             }
         }
-        setIsDownloading(false);
+        setDownloadingFormat(null);
     }
 
     return (
@@ -313,19 +332,37 @@ export function JobAnalysisForm({
                             Aprove as alterações acima para baixar uma cópia DOCX sem substituir o currículo-base.
                         </p>
                         <div className="mt-4 flex flex-wrap items-center gap-4">
-                            <Button type="button" onClick={() => handleDownload()} disabled={isDownloading}>
-                                {isDownloading ? "Gerando DOCX..." : "Aprovar e baixar DOCX"}
+                            <Button
+                                type="button"
+                                onClick={() => handleDownload("docx")}
+                                disabled={downloadingFormat !== null}
+                            >
+                                {downloadingFormat === "docx" ? "Gerando..." : "Aprovar e baixar DOCX"}
+                            </Button>
+                            <Button
+                                type="button"
+                                onClick={() => handleDownload("pdf")}
+                                disabled={downloadingFormat !== null || pdfCredits === 0}
+                            >
+                                {downloadingFormat === "pdf" ? "Gerando..." : "Aprovar e baixar PDF"}
                             </Button>
                             <Button
                                 type="button"
                                 variant="outline"
-                                onClick={() => handleDownload(true)}
-                                disabled={isDownloading}
+                                onClick={() => handleDownload("docx", true)}
+                                disabled={downloadingFormat !== null}
                             >
                                 Baixar sem registrar
                             </Button>
                             {downloadMessage && <p className="text-sm text-muted-foreground" role="status">{downloadMessage}</p>}
                         </div>
+                        {pdfCredits !== null && (
+                            <p className="mt-3 text-xs text-muted-foreground">
+                                {pdfCredits > 0
+                                    ? `Conversões de PDF restantes hoje: ${pdfCredits} de 10.`
+                                    : "Limite diário de conversões de PDF atingido. Baixe em DOCX ou tente novamente amanhã."}
+                            </p>
+                        )}
                     </div>
 
                     <div className="rounded-md border border-dashed p-5">

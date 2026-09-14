@@ -24,6 +24,14 @@ const categoryLabels = {
     skills: "Competências",
 } as const;
 
+// CloudConvert bills "Office to PDF" at a base of 2 credits per conversion
+// (see ADR-0004 and CloudConvert pricing). The free tier resets to 10 credits/day,
+// so the real daily ceiling is 5 PDFs, not 10. The counter must translate the raw
+// credit balance into PDFs to avoid the "descontou 2 em vez de 1" confusion.
+const CREDITS_PER_PDF = 2;
+const FREE_TIER_DAILY_CREDITS = 10;
+const MAX_PDFS_PER_DAY = Math.floor(FREE_TIER_DAILY_CREDITS / CREDITS_PER_PDF);
+
 export function JobAnalysisForm({
     baseResumeId,
     selectedFormat,
@@ -363,7 +371,7 @@ export function JobAnalysisForm({
                             <Button
                                 type="button"
                                 onClick={() => handleDownload("pdf")}
-                                disabled={downloadingFormat !== null || pdfCredits === 0}
+                                disabled={downloadingFormat !== null || (pdfCredits !== null && pdfCredits < CREDITS_PER_PDF)}
                             >
                                 {downloadingFormat === "pdf" ? "Gerando..." : "Aprovar e baixar PDF"}
                             </Button>
@@ -379,8 +387,11 @@ export function JobAnalysisForm({
                         </div>
                         {pdfCredits !== null && (
                             <p className="mt-3 text-xs text-muted-foreground">
-                                {pdfCredits > 0
-                                    ? `Conversões de PDF restantes hoje: ${pdfCredits} de 10.`
+                                {pdfCredits >= CREDITS_PER_PDF
+                                    ? `Conversões de PDF restantes hoje: ${Math.min(
+                                          Math.floor(pdfCredits / CREDITS_PER_PDF),
+                                          MAX_PDFS_PER_DAY,
+                                      )} de ${MAX_PDFS_PER_DAY}.`
                                     : "Limite diário de conversões de PDF atingido. Baixe em DOCX ou tente novamente amanhã."}
                             </p>
                         )}

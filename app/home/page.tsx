@@ -80,6 +80,22 @@ async function DashboardData() {
 
       <ResumeWorkspace resumes={resumeOptions} />
 
+      <section className="flex flex-col gap-4 rounded-lg border bg-card p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-xl font-semibold">Conte mais sobre suas experiências</h2>
+          <p className="mt-1 max-w-xl text-sm text-muted-foreground">
+            Adicione métricas, sistemas e resultados que não couberam no currículo. A IA usa esses
+            tópicos para enriquecer cada adaptação.
+          </p>
+        </div>
+        <Link
+          href="/home/experiencias"
+          className="shrink-0 text-sm font-medium underline underline-offset-4"
+        >
+          Abrir experiências
+        </Link>
+      </section>
+
       <section className="rounded-lg border bg-card p-6 shadow-sm">
         <div className="mb-6 flex items-center justify-between gap-4">
           <div>

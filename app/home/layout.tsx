@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { AuthButton } from "@/components/auth-button";
 import { Brand } from "@/components/brand";
 import { EnvVarWarning } from "@/components/env-var-warning";
+import { HomeNav } from "@/components/home-nav";
 import { hasEnvVars } from "@/lib/utils";
 
 export default function ProtectedLayout({
@@ -22,6 +23,9 @@ export default function ProtectedLayout({
               <AuthButton />
             </Suspense>
           )}
+        </div>
+        <div className="mx-auto w-full max-w-5xl px-5 pb-2">
+          <HomeNav />
         </div>
       </header>
 

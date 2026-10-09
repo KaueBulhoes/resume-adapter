@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { analyzeWithGemini, type JobAnalysis } from "@/lib/ai/gemini";
 import { extractDocumentText } from "@/lib/documents/extract-text";
+import { formatNotesForPrompt } from "@/lib/experiences/normalize";
 
 export async function analyzeJobDescription(
   jobDescription: string,
@@ -54,7 +55,28 @@ export async function analyzeJobDescription(
       return { error: "Não foi possível extrair texto do currículo-base." };
     }
 
-    const analysis = await analyzeWithGemini(resumeText, normalizedDescription);
+    const { data: experiences } = await supabase
+      .from("experiences")
+      .select("company, role, period, experience_notes(content, position)")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: true });
+
+    const experienceNotes = formatNotesForPrompt(
+      (experiences ?? []).map((experience) => ({
+        company: experience.company,
+        role: experience.role,
+        period: experience.period,
+        notes: [...(experience.experience_notes ?? [])]
+          .sort((a, b) => a.position - b.position)
+          .map((note) => note.content),
+      })),
+    );
+
+    const analysis = await analyzeWithGemini(
+      resumeText,
+      normalizedDescription,
+      experienceNotes,
+    );
     return { analysis };
   } catch (error) {
     const errorCode = error instanceof Error ? error.message : "unknown_error";

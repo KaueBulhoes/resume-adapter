@@ -1,3 +1,5 @@
+import { type ExtractedExperience, sanitizeExtracted } from "@/lib/experiences/normalize";
+
 export type RequirementMatch = "strong" | "adjacent" | "missing";
 
 export type JobAnalysis = {
@@ -25,14 +27,16 @@ export type JobAnalysis = {
   emailMessage: string;
 };
 
-function parseModelJson(text: string): JobAnalysis {
-  const normalized = text
+function stripCodeFences(text: string): string {
+  return text
     .trim()
     .replace(/^```json\s*/i, "")
     .replace(/^```\s*/i, "")
     .replace(/\s*```$/i, "");
+}
 
-  const analysis = JSON.parse(normalized) as JobAnalysis;
+function parseModelJson(text: string): JobAnalysis {
+  const analysis = JSON.parse(stripCodeFences(text)) as JobAnalysis;
   const meaningfulChanges = analysis.resumeChanges?.filter(
     (change) =>
       change.currentText?.trim() &&
@@ -50,13 +54,22 @@ function parseModelJson(text: string): JobAnalysis {
 export async function analyzeWithGemini(
   resumeText: string,
   jobDescription: string,
+  experienceNotes?: string | null,
 ): Promise<JobAnalysis> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  const configuredModel = process.env.GEMINI_MODEL ?? "gemini-3.5-flash";
+  // User-confirmed facts per company (ADR-0005). Only added when present so the
+  // prompt is unchanged for users without notes.
+  const notesRules = experienceNotes
+    ? `
+- A seção FATOS ADICIONAIS CONFIRMADOS PELO USUÁRIO traz fatos que o próprio usuário confirmou sobre o que fez em cada empresa (métricas, sistemas, resultados). Eles são verdadeiros e podem ser usados no suggestedText.
+- Use cada fato adicional SOMENTE em bullets da mesma empresa a que ele pertence; nunca o atribua a outra empresa.
+- Os fatos adicionais servem para enriquecer bullets EXISTENTES: currentText continua sendo um trecho copiado literalmente do currículo-base, nunca dos fatos adicionais. Não crie bullets novos.`
+    : "";
+  const notesBlock = experienceNotes
+    ? `
 
-  if (!apiKey) {
-    throw new Error("gemini_key_missing");
-  }
+FATOS ADICIONAIS CONFIRMADOS PELO USUÁRIO (por empresa):
+${experienceNotes}`
+    : "";
 
   const prompt = `Você é um especialista em adaptação de currículos e comunicação profissional.
 
@@ -94,7 +107,7 @@ Regras obrigatórias:
 - jobUrl deve ser a URL do anúncio da vaga (Gupy, Indeed, LinkedIn, Solides, etc.) se aparecer no texto; caso contrário use null. Não invente URLs.
 - briefDescription deve ser um resumo curto da vaga, preservando os requisitos mais relevantes.
 - A mensagem de LinkedIn deve ser curta, humana e ter um call to action simples.
-- O email deve ser breve, contextualizado e ter assunto.
+- O email deve ser breve, contextualizado e ter assunto.${notesRules}
 
 Checklist antes de responder:
 1. Liste as experiências profissionais do currículo e escolha as relacionadas à vaga.
@@ -104,10 +117,54 @@ Checklist antes de responder:
 5. Remova qualquer alteração cujo texto sugerido não seja diferente do original.
 
 CURRÍCULO-BASE:
-${resumeText}
+${resumeText}${notesBlock}
 
 DESCRIÇÃO DA VAGA:
 ${jobDescription}`;
+
+  const text = await callGemini(prompt);
+
+  try {
+    return parseModelJson(text);
+  } catch {
+    throw new Error("gemini_invalid_json");
+  }
+}
+
+export async function extractExperiencesWithGemini(
+  resumeText: string,
+): Promise<ExtractedExperience[]> {
+  const prompt = `Você extrai dados de currículos.
+
+Liste TODAS as experiências profissionais (empregos, estágios, trabalhos como autônomo/PJ) do currículo abaixo. Retorne SOMENTE JSON válido, sem markdown, exatamente neste formato:
+{"experiences": [{"company": string, "role": string|null, "period": string|null}]}
+
+Regras:
+- company é o nome da empresa exatamente como aparece no currículo.
+- role é o cargo; period é o período como aparece no currículo (ex.: "jan/2021 – atual"). Use null se não aparecer.
+- Não inclua formação acadêmica, cursos, certificações nem projetos pessoais.
+- Não invente empresas, cargos ou datas.
+- Se não houver experiências, retorne {"experiences": []}.
+
+CURRÍCULO:
+${resumeText}`;
+
+  const text = await callGemini(prompt);
+
+  try {
+    return sanitizeExtracted(JSON.parse(stripCodeFences(text)));
+  } catch {
+    throw new Error("gemini_invalid_json");
+  }
+}
+
+async function callGemini(prompt: string): Promise<string> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  const configuredModel = process.env.GEMINI_MODEL ?? "gemini-3.5-flash";
+
+  if (!apiKey) {
+    throw new Error("gemini_key_missing");
+  }
 
   const models = Array.from(
     new Set([configuredModel, "gemini-3.5-flash", "gemini-flash-lite-latest"]),
@@ -156,11 +213,7 @@ ${jobDescription}`;
       throw new Error("gemini_empty_response");
     }
 
-    try {
-      return parseModelJson(text);
-    } catch {
-      throw new Error("gemini_invalid_json");
-    }
+    return text;
   }
 
   throw new Error(lastRetryableError);

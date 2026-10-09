@@ -1,7 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 
+import { importExperiencesFromResume } from "@/lib/experiences/import";
 import { createClient } from "@/lib/supabase/server";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -78,6 +80,22 @@ export async function saveBaseResume(formData: FormData) {
     await supabase.storage.from("resume-documents").remove([storagePath]);
     return { error: "Não foi possível registrar o currículo." };
   }
+
+  // Extract the resume's companies into "Experiências" without delaying the
+  // upload response. Failures are non-fatal: the user can re-run it there.
+  after(async () => {
+    try {
+      await importExperiencesFromResume(supabase, user.id, {
+        bytes: fileBytes,
+        mimeType: file.type,
+      });
+    } catch (error) {
+      console.error(
+        "experience_import_failed",
+        error instanceof Error ? error.message : "unknown_error",
+      );
+    }
+  });
 
   revalidatePath("/home");
   return { success: true };

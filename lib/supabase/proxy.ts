@@ -49,6 +49,23 @@ export async function updateSession(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
   const isAuthRoute = pathname.startsWith("/auth");
+  // These auth routes need (or create) a session, so a logged-in user must be
+  // able to reach them — e.g. the password-recovery session.
+  const allowsSession =
+    pathname.startsWith("/auth/confirm") ||
+    pathname.startsWith("/auth/update-password");
+
+  // Supabase falls back to the Site URL (with ?code=) when the requested
+  // redirect isn't allow-listed. Route any stray code through /auth/confirm so
+  // it's exchanged for a session instead of being dropped on the login screen.
+  const code = request.nextUrl.searchParams.get("code");
+  if (code && !pathname.startsWith("/auth/confirm")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth/confirm";
+    url.search = "";
+    url.searchParams.set("code", code);
+    return NextResponse.redirect(url);
+  }
 
   // Root is the entry point: send authenticated users to /home, others to login.
   if (pathname === "/") {
@@ -58,7 +75,7 @@ export async function updateSession(request: NextRequest) {
   }
 
   // Authenticated users shouldn't sit on auth screens; bounce them to /home.
-  if (user && isAuthRoute) {
+  if (user && isAuthRoute && !allowsSession) {
     const url = request.nextUrl.clone();
     url.pathname = "/home";
     return NextResponse.redirect(url);
